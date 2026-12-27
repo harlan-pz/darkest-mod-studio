@@ -1,0 +1,149 @@
+.quirkEditor {
+  margin: 22px 0 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.quirkEditor h3 {
+  margin: 0;
+}
+.quirkCounts,
+.quirkHeading,
+.quirkActions,
+.quirkRow,
+.quirkSearch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.quirkCounts {
+  flex-wrap: wrap;
+  gap: 18px;
+  font-size: 12px;
+  color: var(--muted);
+  padding: 10px 0;
+}
+.quirkCounts b,
+.quirkHeading strong {
+  font-weight: 600;
+}
+.quirkCounts .positive,
+.quirkHeading .positive {
+  color: #f1c684;
+}
+.quirkCounts .negative,
+.quirkHeading .negative {
+  color: #ffa39d;
+}
+.quirkHeading .disease {
+  color: #a4cf83;
+}
+.quirkRow {
+  font-size: 14px;
+  padding: 13px 0;
+  gap: 16px;
+  border-top: 1px solid var(--line);
+}
+.quirkInfo {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.quirkHeading {
+  flex-wrap: wrap;
+  row-gap: 3px;
+}
+.quirkHeading small,
+.quirkPicker small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.quirkHeading .quirkSource {
+  max-width: min(100%, 240px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: #ffffff0a;
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+.quirkEffect {
+  color: #c7c9d1;
+  font-size: 13px;
+  line-height: 1.55;
+  margin-top: 4px;
+  white-space: pre-line;
+}
+.quirkActions {
+  gap: 4px;
+}
+.quirkActions button,
+.quirkPicker button {
+  font-size: 13px;
+  min-height: 30px;
+  flex: none;
+}
+.quirkActions button svg,
+.quirkPicker button svg {
+  width: 14px;
+  height: 14px;
+}
+.quirkActions .icon:hover {
+  color: #ffa39d;
+}
+.lockedQuirk,
+.quirkFilters [aria-pressed="true"] {
+  background: var(--soft);
+  color: var(--gold);
+  border-color: var(--gold);
+}
+dialog:has(.quirkPicker) {
+  width: min(780px, 90vw);
+  max-width: 90vw;
+}
+.quirkSearch {
+  background: #18191f;
+  border: 1px solid var(--line);
+  padding: 0 12px;
+  border-radius: 8px;
+  color: var(--muted);
+}
+.quirkSearch:focus-within {
+  border-color: var(--gold);
+}
+.quirkSearch input {
+  flex: 1;
+  background: transparent;
+  border: 0;
+  outline: none;
+  padding: 0;
+  height: 38px;
+}
+.quirkFilters {
+  margin: 14px 0;
+  gap: 6px;
+}
+.quirkResults {
+  height: min(450px, calc(100vh - 310px));
+  overflow-y: auto;
+  padding-right: 12px;
+  overscroll-behavior: contain;
+  border-block: 1px solid var(--line);
+  margin-bottom: 12px;
+}
+.quirkResults .quirkRow:first-child {
+  border-top: none;
+}
+.quirkPicker .quirkReason {
+  display: block;
+  color: #ffa39d;
+  margin-top: 4px;
+}
+.quirkCounts > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.quirkCounts > span > span {
+  border-left: 1px solid var(--line);
+  padding-left: 8px;
+}

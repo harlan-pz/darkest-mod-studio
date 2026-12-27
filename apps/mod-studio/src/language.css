@@ -1,0 +1,192 @@
+.preferences.flex {
+  flex-wrap: wrap;
+  gap: 12px 14px;
+}
+button.languagePicker {
+  flex: none;
+  width: 104px;
+  padding-inline: 8px;
+  white-space: nowrap;
+}
+.languagePicker > svg {
+  color: var(--gold);
+}
+.detection > .languagePicker {
+  position: absolute;
+  top: 22px;
+  right: 26px;
+}
+@media (max-width: 1120px) {
+  .wrapper .top {
+    gap: 9px;
+  }
+  .top .profilePicker .dropdown {
+    max-width: 175px;
+  }
+}
+html:lang(en) .app {
+  grid-template-columns: clamp(185px, 16vw, 230px) minmax(0, 1fr);
+}
+html:lang(en) nav > button {
+  padding-inline: 9px;
+  gap: 8px;
+}
+html:lang(en) .campaignView .campaignTabs {
+  gap: clamp(12px, 1.45vw, 26px);
+  overflow-x: auto;
+}
+html:lang(en) .row {
+  grid-template-columns: 18px 18px 55px minmax(0, 1fr) 68px 51px 43px;
+}
+html:lang(en) .tableHead > :nth-child(5) {
+  padding-left: 0;
+}
+html:lang(en) .modMenu:not(.modGroups) {
+  width: 252px;
+}
+html:lang(en) .launchBar button.launch {
+  letter-spacing: 0;
+}
+html:lang(en) .controls .tabs {
+  gap: clamp(8px, 1vw, 16px);
+}
+html:lang(en) .controls .tabs button {
+  gap: 4px;
+  font-size: 13px;
+}
+html:lang(en) .details > .tabs {
+  margin-inline: 12px;
+  gap: 6px;
+}
+html:lang(en) .details .tabs button {
+  font-size: 12px;
+}
+html:lang(en) .ruleControl {
+  white-space: normal;
+  text-align: left;
+}
+html:lang(en) .ruleControl i {
+  flex: none;
+}
+html:lang(en) .campaignTabs button {
+  white-space: nowrap;
+}
+html:lang(en) .main .batch {
+  gap: 5px;
+  overflow-x: auto;
+}
+html:lang(en) .gameBadge {
+  gap: 6px;
+}
+html:lang(en) .gameBadge small {
+  font-size: 11px;
+  white-space: normal;
+}
+html:lang(en) .gameBadge {
+  padding-inline: 0;
+}
+html:lang(en) .gameBadge > div {
+  min-width: 0;
+}
+html:lang(en) .detailsFoot {
+  gap: 6px;
+  padding-inline: 10px;
+  flex-wrap: wrap;
+}
+html:lang(en) .detailsFoot button {
+  padding-inline: 6px;
+  font-size: 12px;
+  gap: 5px;
+}
+html:lang(en) .dlcItem span {
+  white-space: normal;
+  line-height: 1.2;
+  max-width: 100%;
+}
+@container (max-width: 920px) {
+  html:lang(en) .dlcGrid {
+    grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  }
+  html:lang(en) button.dlcItem {
+    position: relative;
+    flex-direction: column;
+    padding: 6px 3px;
+    gap: 4px;
+  }
+  html:lang(en) .dlcItem svg:last-child {
+    position: absolute;
+    right: 7px;
+    top: 6px;
+  }
+}
+@container (max-width: 725px) {
+  html:lang(en) .dlcGrid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+html:lang(en) .page .panel.flex {
+  flex-wrap: wrap;
+}
+@media (max-width: 1300px) {
+  html:lang(en) .controls .tabs small {
+    display: none;
+  }
+  html:lang(en) .controls .disabledLast svg {
+    display: none;
+  }
+  html:lang(en) .campaignTabs small {
+    display: none;
+  }
+  html:lang(en) .campaignTabs button,
+  html:lang(en) .campaignTabs button:hover:not(:disabled) {
+    font-size: 13px;
+  }
+  html:lang(en) .campaignTabs {
+    gap: 10px;
+  }
+  html:lang(en) .profileCard > .flex {
+    flex-wrap: wrap;
+  }
+  html:lang(en) .profileCard button {
+    padding-inline: 9px;
+  }
+}
+@media (max-width: 1120px) {
+  html:lang(en) .main .controls {
+    gap: 5px;
+  }
+  html:lang(en) .main .controls .tabs button {
+    font-size: 12px;
+  }
+  html:lang(en) .main button.disabledLast {
+    font-size: 11px;
+    padding-inline: 6px;
+    margin: 0;
+  }
+  html:lang(en) .main .filters button.dropdown {
+    font-size: 12px;
+    gap: 5px;
+    padding-inline: 7px;
+  }
+  html:lang(en) .main .row {
+    grid-template-columns: 16px 16px 48px minmax(0, 1fr) 61px 43px 39px;
+  }
+  html:lang(en) .main .tableHead {
+    font-size: 11px;
+  }
+  html:lang(en) .main .tableHead button {
+    font-size: 11px;
+  }
+  html:lang(en) .profileCard .flex {
+    gap: 6px;
+  }
+  html:lang(en) .details > .tabs {
+    margin-inline: 8px;
+  }
+  html:lang(en) .details .tabs button {
+    font-size: 11px;
+  }
+  html:lang(en) .campaigns {
+    padding-inline: 15px;
+  }
+}

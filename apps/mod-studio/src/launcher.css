@@ -1,0 +1,574 @@
+.wrapper.home {
+  grid-template-rows: 78px minmax(0, 1fr);
+}
+.home .top {
+  background: #17181d;
+}
+.launcher {
+  display: grid;
+  grid-template-columns: clamp(278px, 26vw, 390px) minmax(0, 1fr);
+  min-height: 0;
+}
+.campaigns {
+  display: flex;
+  flex-direction: column;
+  gap: 17px;
+  min-height: 0;
+  padding: 26px 20px 0;
+  background: #191a20;
+  border-right: 1px solid var(--line);
+}
+.campaigns h2 {
+  font-size: 17px;
+}
+.campaigns h2 + small {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+button.createCampaign {
+  border: 1px dashed color-mix(in srgb, var(--gold) 45%, transparent);
+  color: var(--gold);
+  background: var(--soft);
+  height: 44px;
+  flex: none;
+  font-size: 14px;
+}
+button.createCampaign:hover:not(:disabled) {
+  border-color: var(--gold);
+  background: color-mix(in srgb, var(--gold) 15%, transparent);
+}
+.campaignList {
+  overflow: auto;
+  margin-right: -12px;
+  padding: 2px 12px 18px 1px;
+}
+button.campaignCard {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: block;
+  text-align: left;
+  width: 100%;
+  padding: 17px 18px;
+  margin-bottom: 12px;
+  border: 1px solid #ffffff15;
+  border-radius: 10px;
+  background: #212329;
+  white-space: normal;
+}
+.campaignCard::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url("./estate.svg") right -26px center / auto 100% no-repeat;
+  mask-image: linear-gradient(90deg, transparent 33%, #000 90%);
+  opacity: 0.42;
+}
+.campaignCard:hover::before,
+.campaignCard[aria-pressed="true"]::before {
+  opacity: 0.72;
+}
+.campaignCard strong,
+.campaignCard .cardMeta {
+  text-shadow: 0 1px 3px #121318;
+}
+.campaignCard .push {
+  filter: drop-shadow(0 1px 3px #131315);
+}
+button.campaignCard[aria-pressed="true"] {
+  border-color: var(--gold);
+  background: linear-gradient(110deg, var(--soft), #212329 85%);
+  box-shadow: inset 3px 0 var(--gold);
+}
+.campaignCard .flex {
+  gap: 9px;
+  color: var(--gold);
+}
+.campaignCard strong {
+  font-size: 20px;
+  font-weight: 620;
+  display: block;
+  margin: 13px 0 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.campaignCard .latest {
+  font-size: 11px;
+  color: #c0b7aa;
+}
+.origin,
+.cardDate,
+.estateStats,
+.estateStats span,
+.launchBar > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.origin {
+  color: #a9cfee;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.origin svg,
+.cardDate svg {
+  width: 15px;
+  height: 15px;
+}
+.cardDate {
+  display: flex;
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.cardDate svg {
+  width: 13px;
+  height: 13px;
+}
+.cardMeta {
+  display: block;
+  color: #c3c3ca;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.campaignView {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: clamp(200px, 30vh, 380px) 54px minmax(0, 1fr) 90px;
+  background: #16171c;
+  --inset: clamp(24px, 3vw, 58px);
+}
+.estateArt {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: flex-end;
+  padding: 0 var(--inset) 26px;
+  overflow: hidden;
+  background: #20171e;
+}
+.estateArt::before,
+.estateArt::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+.estateArt::before {
+  background: url("./estate.svg") right center / auto 100% no-repeat;
+}
+.estateArt::after {
+  background:
+    linear-gradient(0deg, #16171c, transparent 30%),
+    linear-gradient(90deg, #17171cf7 1%, #15151bc9 24%, transparent 64%);
+}
+.estateHeading {
+  min-width: 0;
+  max-width: 90%;
+  text-shadow: 0 2px 9px #08070b;
+}
+.estateHeading .origin {
+  font-size: 13px;
+  color: var(--gold);
+  letter-spacing: 1.3px;
+}
+.estateHeading h2 {
+  font:
+    600 clamp(38px, 4vw, 68px)/1.2 Georgia,
+    "SimSun",
+    serif;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #fff1d8;
+  margin: 10px 0 6px;
+}
+.estateHeading .icon {
+  color: #e2d6ca;
+}
+.estateHeading small {
+  display: block;
+  line-height: 1.6;
+  color: #c8c3c3;
+  font-variant-numeric: tabular-nums;
+}
+.estateStats {
+  margin: 8px 0 10px;
+  gap: 18px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.estateStats svg,
+.launchBar > span svg {
+  width: 16px;
+  height: 16px;
+  color: var(--gold);
+}
+.campaignTabs {
+  display: flex;
+  align-items: stretch;
+  gap: 27px;
+  margin: 0 var(--inset);
+  border-bottom: 1px solid var(--line);
+}
+.campaignTabs button,
+.campaignTabs button:hover:not(:disabled) {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  padding: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+.campaignTabs button:hover:not(:disabled) {
+  color: white;
+}
+.campaignTabs button[aria-pressed="true"],
+.campaignTabs button[aria-pressed="true"]:hover:not(:disabled) {
+  color: var(--gold);
+  border-bottom-color: var(--gold);
+}
+.campaignTabs small {
+  color: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.campaignContent {
+  container-type: inline-size;
+  padding: 18px var(--inset);
+  overflow: auto;
+  min-height: 0;
+}
+.campaignContent h3 {
+  font-size: 15px;
+}
+.planField {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  font-weight: 550;
+}
+.planField span {
+  white-space: nowrap;
+}
+.planField .dropdown {
+  min-width: 0;
+  flex: 1;
+  height: 42px;
+  background: #22242b;
+  font-weight: 400;
+  text-overflow: ellipsis;
+}
+.planStatus {
+  font-size: 13px;
+  margin-top: 14px;
+  gap: 8px;
+  color: #b4c3bd;
+}
+.planStatus svg {
+  color: var(--green);
+}
+.planStatus.caution,
+.planStatus.caution svg {
+  color: var(--gold);
+}
+.loadoutHeading {
+  margin: 18px 0 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.loadoutHeading button {
+  color: var(--gold);
+  gap: 3px;
+}
+.loadoutArt {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.loadoutArt .thumb,
+.loadoutArt > span {
+  width: clamp(42px, 4.1vw, 72px);
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 8px;
+}
+.loadoutArt > span {
+  display: grid;
+  place-items: center;
+  color: #babac4;
+  background: #22242b;
+  border: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.launchBar {
+  padding: 0 var(--inset);
+  border-top: 1px solid var(--line);
+  background: #1b1c22;
+}
+.launchBar > span {
+  color: #c5c5cb;
+  font-size: 13px;
+}
+.launchBar button.launch {
+  min-width: clamp(158px, 16vw, 238px);
+  height: 48px;
+  letter-spacing: 1px;
+}
+.archiveRow {
+  min-height: 50px;
+  border-bottom: 1px solid var(--line);
+  padding: 9px 0;
+  font-size: 13px;
+}
+.archiveRow .thumb {
+  width: 32px;
+  height: 32px;
+}
+.archiveRow small {
+  display: block;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.archiveRow div small {
+  margin-top: 4px;
+}
+.archiveRow > span {
+  overflow-wrap: anywhere;
+}
+.noCampaign {
+  align-self: center;
+  justify-self: center;
+  text-align: center;
+}
+.vacancyPicker {
+  width: min(488px, 77vw);
+}
+.vacancyPicker .slotGrid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+.vacancyPicker button {
+  min-height: 40px;
+  font-variant-numeric: tabular-nums;
+  font-size: 15px;
+}
+.vacancyPicker button:hover:not(:disabled) {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.vacancyPicker p {
+  margin-bottom: 0;
+}
+button.slotButton {
+  max-width: 34%;
+  min-width: 0;
+  height: 39px;
+  gap: 12px;
+}
+.slotButton strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 500;
+}
+@media (max-height: 800px), (max-width: 1180px) {
+  .wrapper.home {
+    grid-template-rows: 68px minmax(0, 1fr);
+  }
+  .campaigns {
+    padding: 18px 14px 0;
+    gap: 13px;
+  }
+  .campaignCard strong {
+    font-size: 17px;
+  }
+  button.campaignCard {
+    padding: 13px;
+  }
+  .campaignView {
+    grid-template-rows: clamp(165px, 26vh, 230px) 46px minmax(0, 1fr) 72px;
+    --inset: 22px;
+  }
+  .campaignContent {
+    padding-block: 16px;
+  }
+  .estateArt {
+    padding-bottom: 16px;
+  }
+  .estateHeading h2 {
+    font-size: 36px;
+    margin: 5px 0;
+  }
+  .estateStats {
+    margin: 5px 0;
+  }
+  .loadoutHeading {
+    margin: 14px 0 8px;
+    padding-top: 10px;
+  }
+  .launchBar button.launch {
+    height: 43px;
+  }
+  .campaignTabs {
+    gap: 19px;
+  }
+  .planStatus {
+    font-size: 12px;
+  }
+  footer.flex {
+    gap: 12px;
+  }
+}
+
+button.removeCampaign {
+  position: absolute;
+  top: 18px;
+  right: var(--inset);
+  background: #161419da;
+  color: #f1c7bd;
+  border-color: #ffd2c530;
+}
+button.removeCampaign:hover:not(:disabled),
+button.confirmRemoval {
+  color: #fff;
+  background: #9d3b38;
+  border-color: #ffafa352;
+}
+button.confirmRemoval:hover:not(:disabled) {
+  background: #ba4840;
+}
+.removeCampaign svg {
+  width: 15px;
+}
+.deleteTarget {
+  font-size: 17px;
+  font-weight: 600;
+  color: #ffe6c7;
+  overflow-wrap: anywhere;
+}
+.dlcPanel {
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.dlcHeading {
+  margin-bottom: 10px;
+  gap: 10px;
+}
+.dlcHeading span {
+  color: var(--gold);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.dlcHeading small {
+  margin-left: auto;
+  font-size: 12px;
+}
+.dlcGrid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+button.dlcItem {
+  gap: 9px;
+  background: #202228;
+  color: #c5c5cd;
+  padding: 5px 9px 5px 5px;
+  border-color: #ffffff14;
+  justify-content: start;
+  min-width: 0;
+  font-size: 13px;
+}
+.dlcItem img,
+.dlcItem .noIcon {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 5px;
+  object-fit: contain;
+}
+.dlcItem span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dlcItem svg:last-child {
+  margin-left: auto;
+  width: 14px;
+  color: #9799a5;
+}
+.dlcItem[aria-pressed="true"] {
+  color: #ffdfb5;
+  background: var(--soft);
+  border-color: var(--gold);
+}
+.dlcItem[aria-pressed="true"] svg:last-child {
+  color: var(--gold);
+}
+.dlcItem:disabled {
+  opacity: 1;
+  cursor: not-allowed;
+  border-color: #ffffff1a;
+}
+.dlcItem[aria-pressed="false"]:disabled {
+  opacity: 0.55;
+}
+.dlcItem:hover:not(:disabled) {
+  border-color: var(--gold);
+  color: #fff1dd;
+}
+@container (max-width: 880px) {
+  button.dlcItem {
+    gap: 6px;
+    font-size: 12px;
+    padding-right: 6px;
+  }
+  .dlcItem img,
+  .dlcItem .noIcon {
+    width: 30px;
+    height: 30px;
+  }
+  .dlcGrid {
+    gap: 6px;
+  }
+}
+@container (max-width: 725px) {
+  .dlcGrid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  button.dlcItem {
+    position: relative;
+    flex-direction: column;
+    gap: 4px;
+    padding: 6px 3px;
+  }
+  .dlcItem svg:last-child {
+    position: absolute;
+    right: 7px;
+    top: 6px;
+  }
+}
+@media (max-height: 760px) {
+  .planField .dropdown {
+    height: 36px;
+  }
+  .planStatus {
+    margin-top: 8px;
+  }
+  .dlcPanel {
+    margin-top: 10px;
+    padding-top: 9px;
+  }
+  .dlcHeading {
+    margin-bottom: 7px;
+  }
+}

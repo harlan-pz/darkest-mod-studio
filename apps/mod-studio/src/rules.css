@@ -1,0 +1,212 @@
+.opening {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 13px;
+  margin-bottom: 14px;
+}
+.openingSwitches .ruleControl {
+  min-height: 36px;
+  background: #23252d;
+}
+.openingSwitches.ruleGrid {
+  grid-template-columns: minmax(133px, 1fr) minmax(187px, 1.2fr);
+}
+.opening small {
+  display: block;
+  line-height: 1.6;
+  margin-top: 8px;
+}
+.modeChoices {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.modeChoices button {
+  flex: 1;
+  height: 36px;
+}
+.modeChoices > span,
+.estateField > span {
+  flex: none;
+  min-width: 56px;
+  font-weight: 550;
+}
+.modeChoices > span {
+  margin-right: 10px;
+}
+.estateField input[aria-invalid="true"] {
+  border-color: #f69e80;
+}
+.rulesHeading small {
+  color: var(--gold);
+  margin-left: auto;
+}
+.modeChoices button[aria-pressed="true"] {
+  background: var(--soft);
+  color: var(--gold);
+  border-color: var(--gold);
+  opacity: 1;
+}
+.estateField {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  white-space: nowrap;
+}
+.estateField input {
+  height: 38px;
+}
+.ruleGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px 13px;
+  margin: 8px 0;
+}
+.ruleControl,
+.ruleGrid label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  padding: 0 11px;
+  min-height: 42px;
+  font-size: 13px;
+  background: #191b21;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+}
+.ruleControl i {
+  flex: none;
+  margin-left: auto;
+  width: 32px;
+  height: 18px;
+  border-radius: 10px;
+  background: #494a54;
+  padding: 3px;
+}
+.ruleControl i::after {
+  content: "";
+  display: block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #ebebed;
+}
+.ruleControl[aria-checked="true"] i {
+  background: var(--gold);
+}
+.ruleControl[aria-checked="true"] i::after {
+  background: #28211e;
+  transform: translateX(14px);
+}
+.ruleControl svg {
+  width: 13px;
+  color: var(--muted);
+}
+.ruleControl:disabled,
+.ruleGrid .dropdown:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.ruleGrid .dropdown {
+  min-height: 28px;
+}
+.ruleMaster {
+  margin: 10px 0;
+  padding: 8px 0;
+  border-block: 1px solid var(--line);
+}
+.ruleMaster small {
+  display: block;
+  margin-top: 6px;
+}
+.campaignView.fresh {
+  grid-template-rows: clamp(145px, 21vh, 245px) 50px minmax(0, 1fr) 78px;
+}
+.fresh .estateHeading h2 {
+  font-size: clamp(30px, 3vw, 49px);
+}
+.fresh .estateArt {
+  padding-bottom: 18px;
+}
+.campaignTabs .resetOpening {
+  margin-left: auto;
+}
+.campaignTabs .resetOpening svg {
+  width: 14px;
+}
+@container (max-width:580px) {
+  .ruleGrid {
+    gap: 6px;
+  }
+  .ruleControl,
+  .ruleGrid label {
+    font-size: 12px;
+    padding-inline: 8px;
+  }
+  .modeChoices button {
+    padding-inline: 4px;
+  }
+}
+@media (max-height: 760px) {
+  .campaignView.fresh {
+    grid-template-rows: 124px 44px minmax(0, 1fr) 66px;
+  }
+  .fresh .estateArt {
+    padding-bottom: 12px;
+  }
+  .opening {
+    margin-bottom: 10px;
+    padding-bottom: 10px;
+  }
+}
+@media (max-width: 1180px) {
+  .campaignView .campaignTabs {
+    gap: 14px;
+  }
+  .campaignTabs button,
+  .campaignTabs button:hover:not(:disabled) {
+    font-size: 13px;
+  }
+}
+
+.rulesField {
+  display: block;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  border: 0;
+}
+.noCampaign {
+  padding-inline: 20px;
+}
+.noCampaign button {
+  margin-top: 14px;
+}
+
+.fresh .loadoutHeading {
+  margin: 12px 0 6px;
+  padding-top: 6px;
+}
+.fresh .planStatus {
+  margin-top: 9px;
+}
+.fresh .dlcPanel {
+  padding-top: 10px;
+  margin-top: 12px;
+}
+@media (max-height: 760px) {
+  .rulesEditor .ruleControl,
+  .rulesEditor .ruleGrid label {
+    min-height: 36px;
+  }
+  .ruleGrid {
+    margin: 5px 0;
+    row-gap: 4px;
+  }
+  .ruleMaster {
+    margin: 6px 0;
+    padding-block: 5px;
+  }
+}

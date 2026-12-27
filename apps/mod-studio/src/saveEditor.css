@@ -1,0 +1,170 @@
+.campaignView.editingSave {
+  grid-template-rows: clamp(126px, 21vh, 205px) 46px minmax(0, 1fr) 68px;
+}
+.editingSave .estateArt {
+  padding-bottom: 14px;
+}
+.editingSave .estateHeading h2 {
+  font-size: 30px;
+  margin: 4px 0;
+}
+.editingSave .estateStats {
+  margin: 4px 0;
+}
+.saveContent h3 {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.saveContent h3 svg {
+  color: var(--gold);
+  width: 17px;
+  height: 17px;
+}
+.walletGrid,
+.heroGrid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(102px, 1fr));
+}
+.walletGrid {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 20px;
+  margin-bottom: 18px;
+}
+.heroGrid {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.heroGrid label:first-child {
+  grid-column: 1 / -1;
+}
+.heroGrid label:nth-child(2),
+.heroGrid label:nth-child(3) {
+  grid-column: span 3;
+}
+.heroGrid label:nth-child(4) {
+  grid-column: span 2;
+}
+.saveContent label {
+  display: grid;
+  gap: 6px;
+  color: #c4c5cc;
+  font-size: 13px;
+  min-width: 0;
+}
+.saveContent input,
+.saveContent button.dropdown {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  font-variant-numeric: tabular-nums;
+}
+.saveContent .changed input {
+  border-color: var(--gold);
+}
+.heroGrid label:first-child button.dropdown {
+  height: 60px;
+  padding: 6px 12px 6px 7px;
+}
+.dropdown > span:has(.heroIdentity),
+.dropdownList [role="option"] > span:has(.heroIdentity) {
+  flex: 1;
+  min-width: 0;
+}
+.heroIdentity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  font-size: 14px;
+}
+.heroIdentity .rosterAvatar {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  background: #141416;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+  color: var(--gold);
+}
+.rosterAvatar img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #141416;
+}
+.heroIdentity .heroTitle,
+.heroIdentity .heroProfession {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.heroIdentity .heroTitle {
+  font-weight: 600;
+}
+.heroIdentity .heroProfession {
+  color: var(--muted);
+  max-width: 38%;
+}
+.heroIdentity b {
+  margin-left: auto;
+  flex: none;
+  color: var(--gold);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.saveContent input[aria-invalid="true"] {
+  border-color: #ff796c;
+}
+.saveContent small {
+  line-height: 1.6;
+}
+.saveDiff {
+  max-height: 40vh;
+  overflow: auto;
+}
+.saveDiff div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--line);
+  padding: 10px 4px;
+}
+.saveDiff b {
+  color: var(--gold);
+}
+@container (max-width: 650px) {
+  .heroGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .heroGrid label:nth-child(n) {
+    grid-column: span 1;
+  }
+  .heroGrid label:first-child {
+    grid-column: span 2;
+  }
+  .walletGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 1240px) {
+  .campaignView .campaignTabs {
+    gap: 12px;
+    overflow-x: auto;
+  }
+  .campaignTabs button {
+    font-size: 13px;
+    gap: 4px;
+  }
+  .campaignTabs small {
+    display: none;
+  }
+}
