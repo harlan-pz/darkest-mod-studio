@@ -1,0 +1,169 @@
+name: Windows build and release
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      CARGO_TERM_COLOR: never
+      RELEASE_TAG: ${{ github.event_name == 'push' && github.ref_type == 'tag' && github.repository == 'harlan-pz/darkest-mod-studio' && github.ref_name || '' }}
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      asset-id: ${{ steps.verified.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.22.3'
+          package-manager-cache: false
+      - name: Check versions and release ancestry
+        id: check
+        run: ./release/windows.ps1 -Stage Check -ReleaseTag $env:RELEASE_TAG
+      - name: Install locked dependencies
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          npm.cmd install --global pnpm@11.19.0
+          pnpm.cmd install --frozen-lockfile
+          cargo fetch --locked --manifest-path apps/mod-studio/src-tauri/Cargo.toml
+      - name: Test and build Windows x64
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          pnpm.cmd check
+          pnpm.cmd desktop:installer
+          git diff --exit-code -- pnpm-lock.yaml apps/mod-studio/src-tauri/Cargo.lock
+      - name: Exercise NSIS repack and compare the embedded executable
+        run: ./release/windows.ps1 -Stage Package -UnsignedTest
+      - name: Save an unsigned test build
+        if: env.RELEASE_TAG == ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-windows-x64-${{ github.run_attempt }}
+          path: preview/Darkest-Mod-Studio-x64-setup.exe
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Require SignPath enrollment for every release
+        if: env.RELEASE_TAG != ''
+        env:
+          ORG: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          PROJECT: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          POLICY: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          READY: ${{ secrets.SIGNPATH_API_TOKEN != '' }}
+        run: |
+          if (!$env:ORG -or !$env:PROJECT -or !$env:POLICY -or $env:READY -ne 'true') {
+            throw 'SignPath enrollment incomplete. See release/README.md. No release will be published.'
+          }
+      - name: Upload app for signing
+        if: env.RELEASE_TAG != ''
+        id: app
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signpath-app-${{ github.run_attempt }}
+          path: apps/mod-studio/src-tauri/target/release/darkest-mod-studio.exe
+          if-no-files-found: error
+          retention-days: 2
+      - name: Request app signature and wait for manual approval
+        if: env.RELEASE_TAG != ''
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: windows-app
+          github-artifact-id: ${{ steps.app.outputs.artifact-id }}
+          parameters: |
+            version: ${{ toJSON(steps.check.outputs.version) }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed-app
+      - name: Rebuild NSIS with the signed app
+        if: env.RELEASE_TAG != ''
+        run: ./release/windows.ps1 -Stage Package -ReleaseTag $env:RELEASE_TAG
+      - name: Upload installer for signing
+        if: env.RELEASE_TAG != ''
+        id: installer
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signpath-installer-${{ github.run_attempt }}
+          path: to-sign/Darkest-Mod-Studio-x64-setup.exe
+          if-no-files-found: error
+          retention-days: 2
+      - name: Request installer signature and wait for manual approval
+        if: env.RELEASE_TAG != ''
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: windows-installer
+          github-artifact-id: ${{ steps.installer.outputs.artifact-id }}
+          parameters: |
+            version: ${{ toJSON(steps.check.outputs.version) }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed-installer
+      - name: Verify both signatures, timestamp, version and packaged payload
+        if: env.RELEASE_TAG != ''
+        run: ./release/windows.ps1 -Stage Verify -ReleaseTag $env:RELEASE_TAG
+      - name: Hand off verified files only
+        if: env.RELEASE_TAG != ''
+        id: verified
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verified-${{ github.run_attempt }}
+          path: publish/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: windows
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.repository == 'harlan-pz/darkest-mod-studio' && needs.windows.outputs.asset-id != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.windows.outputs.asset-id }}
+          merge-multiple: true
+          path: publish
+      - name: Publish a new signed release
+        working-directory: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.windows.outputs.version }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF_NAME" = "v$VERSION"
+          test "$(gh api "repos/$GH_REPO/commits/$GITHUB_REF_NAME" --jq .sha)" = "$GITHUB_SHA"
+          file="Darkest-Mod-Studio-$VERSION-x64-setup.exe"
+          test -f "$file"
+          sha256sum --check --strict SHA256SUMS.txt
+          url="https://github.com/$GH_REPO/blob/$GITHUB_REF_NAME"
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes \
+            --title "Darkest Mod Studio $GITHUB_REF_NAME · Windows x64" \
+            --notes "Windows x64 · [中文指南]($url/README.md) · [English guide]($url/README.en.md) · [Code signing policy]($url/SIGNING.md)" \
+            "$file" SHA256SUMS.txt
