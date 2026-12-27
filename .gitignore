@@ -9,3 +9,8 @@ output/
 *.log
 .pnpm-store/
 .vite/
+/preview/
+/to-sign/
+/signed-app/
+/signed-installer/
+/publish/

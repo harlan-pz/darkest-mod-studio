@@ -1,6 +1,10 @@
 # Darkest Mod Studio
 
-简体中文 · [English](README.en.md)　|　[下载 Windows x64 安装包](https://github.com/harlan-pz/darkest-mod-studio/releases/download/v0.1.0/Darkest-Mod-Studio-0.1.0-x64-setup.exe) · [发布记录](https://github.com/harlan-pz/darkest-mod-studio/releases)
+[MIT](LICENSE) · [Code signing policy](SIGNING.md) · [Privacy](SIGNING.md#privacy-policy) · [Windows builds](https://github.com/harlan-pz/darkest-mod-studio/actions/workflows/windows.yml)
+
+v0.1.0 未签名，项目正在申请 SignPath Foundation 免费签名。
+
+简体中文 · [English](README.en.md)　|　[下载 Windows x64 安装包](https://github.com/harlan-pz/darkest-mod-studio/releases/latest) · [发布记录](https://github.com/harlan-pz/darkest-mod-studio/releases)
 
 为《暗黑地牢 1》Steam 版制作的非官方桌面启动器。把常用的几十个模组排好顺序，保存成一套方案。下次开局只需选中方案和空槽，已有战役也可以各用一套模组。
 

@@ -1,6 +1,10 @@
 # Darkest Mod Studio
 
-[简体中文](README.md) · English　|　[Download for Windows x64](https://github.com/harlan-pz/darkest-mod-studio/releases/download/v0.1.0/Darkest-Mod-Studio-0.1.0-x64-setup.exe) · [Releases](https://github.com/harlan-pz/darkest-mod-studio/releases)
+[MIT](LICENSE) · [Code signing policy](SIGNING.md) · [Privacy](SIGNING.md#privacy-policy) · [Windows builds](https://github.com/harlan-pz/darkest-mod-studio/actions/workflows/windows.yml)
+
+v0.1.0 is unsigned. We are applying for SignPath Foundation code signing.
+
+[简体中文](README.md) · English　|　[Download for Windows x64](https://github.com/harlan-pz/darkest-mod-studio/releases/latest) · [Releases](https://github.com/harlan-pz/darkest-mod-studio/releases)
 
 An unofficial desktop launcher for the Steam edition of **Darkest Dungeon I**. Sort your mods once and save the load order as a preset. Start a new estate with the entire preset, or link different presets to different campaigns.
 
