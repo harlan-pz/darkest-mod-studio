@@ -1,0 +1,4 @@
+packages:
+  - apps/mod-studio
+allowBuilds:
+  esbuild: true

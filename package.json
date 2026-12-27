@@ -1,0 +1,27 @@
+{
+  "name": "darkest-mod-studio",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "packageManager": "pnpm@11.19.0",
+  "scripts": {
+    "dev": "vite apps/mod-studio --port 1420 --strictPort",
+    "build": "tsc --noEmit && vite build apps/mod-studio",
+    "test": "vitest run && cargo test --release --manifest-path apps/mod-studio/src-tauri/Cargo.toml",
+    "check": "pnpm build && pnpm test",
+    "desktop:dev": "pnpm --dir apps/mod-studio tauri dev",
+    "desktop:installer": "pnpm --dir apps/mod-studio tauri build --bundles nsis",
+    "desktop:build": "pnpm build && cargo build --release --features custom-protocol --manifest-path apps/mod-studio/src-tauri/Cargo.toml",
+    "format": "prettier --write apps/mod-studio/src tests && cargo fmt --manifest-path apps/mod-studio/src-tauri/Cargo.toml"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.2",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "typescript": "5.9.3",
+    "vite": "6.4.3",
+    "vitest": "3.2.7",
+    "prettier": "3.9.6",
+    "@tauri-apps/cli": "2.11.4"
+  }
+}

@@ -1,0 +1,52 @@
+# Darkest Mod Studio
+
+简体中文 · [English](README.en.md)　|　[下载 Windows x64 安装包](https://github.com/harlan-pz/darkest-mod-studio/releases/download/v0.1.0/Darkest-Mod-Studio-0.1.0-x64-setup.exe) · [发布记录](https://github.com/harlan-pz/darkest-mod-studio/releases)
+
+为《暗黑地牢 1》Steam 版制作的非官方桌面启动器。把常用的几十个模组排好顺序，保存成一套方案。下次开局只需选中方案和空槽，已有战役也可以各用一套模组。
+
+![战役大厅，左侧选存档，右侧查看方案、难度、DLC 和启动选项](docs/screenshots/campaigns-zh.png)
+
+> 截图来自启动器界面，使用虚构的战役、模组及示例图标。游戏、DLC 和模组需自行安装。
+
+## 第一次开局
+
+1. 在 Windows x64 上登录 Steam，安装《暗黑地牢 1》，等待创意工坊下载完成。建议先从 Steam 运行一次游戏，退出后等待云同步结束。
+2. 运行上方安装包并打开启动器。程序会自动查找 Steam 库。检测失败时选择游戏目录 `DarkestDungeon`。右上角的 **English** 可直接切换语言。
+3. 打开 **预设方案 → 新建方案**，点击 **编辑模组**。在模组库筛选后按 **Ctrl+A** 选中结果，右键批量启用。拖动整行调整优先级，排在上面的模组优先。
+4. 回到 **战役大厅 → 新建战役**，选择一个 Steam 空槽，核对开局方案。可填写庄园名、选择难度和 DLC，再确认启动。
+
+继续旧档时，未关联方案的战役默认沿用存档记录的模组与顺序。要改用另一套配置，在 **启动设置** 中选择关联方案，先检查将要增加或停用的模组。
+
+## 管理模组和预设
+
+![模组库的加载顺序、筛选、收藏与详情预览](docs/screenshots/mods-zh.png)
+
+- **浏览和排序**　搜索名称、标签、职业或工坊 ID。查看图片、文件和依赖。支持多选、分组、收藏、置顶、置底、指定位置、撤销与重做。停用模组会保留它在“全部”中的位置，点击“未启用置低”才统一移到末尾。
+- **排查冲突**　检查重复 ID、文件覆盖、手动指定的前置和部分缺失引用。覆盖可能是作者的设计，检查结果不能保证所有脚本兼容。
+- **切换和分享**　点击方案卡片选中方案，点击“编辑模组”进入模组库。可导入或导出 v3 方案及 v1 启动配置。JSON 不含模组文件，接收方需要安装对应模组。
+
+![预设方案卡片，可复制、重命名和导出](docs/screenshots/presets-zh.png)
+
+## 战役与存档
+
+| 操作 | 使用说明 |
+| --- | --- |
+| 新战役 | “跳过老路”和“开局解锁全部设施”是两个独立选项。只跳过老路会保留正常设施解锁进度。 |
+| 游戏规则 | 明耀和极暗可以调整部分高级规则。狱火与血月锁定高级规则，血月要求启用猩红庭院。 |
+| 旧战役 | 无法重设难度。可追加 DLC，已启用的 DLC 不能直接关闭。 |
+| 存档修改 | 在城镇中退出游戏后，可编辑资源、英雄姓名、经验、压力、生命、装备等级、美德和怪癖。支持当前战役的模组怪癖，缺少译文时回退到另一种语言或 ID。 |
+| 备份和恢复 | 从“备份记录”恢复整个槽位。删除战役前会先备份。恢复会覆盖此后进度。 |
+
+**修改存档前请退出游戏，等待 Steam 云同步结束，并另存一份重要存档。** 移除内容模组可能导致旧战役无法加载。先在空槽测试大幅变动的方案。可在 **设置** 打开管理器数据目录 `%LOCALAPPDATA%\DarkestModStudio`，其中 `backups` 保存备份，`exports` 保存导出文件。
+
+## 从源码构建
+
+在 Windows x64 上准备 Node.js 22、pnpm 11.19.0、Rust stable MSVC、Visual Studio C++ 生成工具、Windows SDK 和 WebView2。进入仓库根目录运行以下命令。
+
+```powershell
+pnpm.cmd install --frozen-lockfile
+pnpm.cmd check
+pnpm.cmd desktop:dev
+```
+
+退出开发窗口后运行 `pnpm.cmd desktop:installer` 生成 NSIS 安装包，位于 `apps/mod-studio/src-tauri/target/release/bundle/nsis/`。前端使用 React 和 TypeScript，桌面端使用 Tauri 2 和 Rust。此项目与 Red Hook Studios 及 Valve 无隶属关系。

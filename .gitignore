@@ -1,0 +1,11 @@
+node_modules/
+dist/
+target/
+apps/mod-studio/src-tauri/gen/
+*.tsbuildinfo
+.playwright-cli/
+output/
+.env*
+*.log
+.pnpm-store/
+.vite/
