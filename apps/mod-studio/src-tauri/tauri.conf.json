@@ -1,0 +1,40 @@
+{
+  "productName": "Darkest Mod Studio",
+  "version": "0.1.0",
+  "identifier": "com.myriadlives.modstudio",
+  "build": {
+    "beforeBuildCommand": "pnpm -w build",
+    "frontendDist": "../dist",
+    "devUrl": "http://localhost:1420",
+    "beforeDevCommand": "pnpm -w dev"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "title": "Darkest Mod Studio",
+        "width": 1440,
+        "height": 900,
+        "minWidth": 1000,
+        "minHeight": 660,
+        "resizable": true,
+        "dragDropEnabled": false,
+        "backgroundColor": "#121419"
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "windows": {
+      "webviewInstallMode": { "type": "downloadBootstrapper", "silent": true },
+      "nsis": { "languages": ["SimpChinese", "English"], "displayLanguageSelector": true, "installMode":"currentUser" }
+    },
+    "icon": [
+      "icons/icon.ico"
+    ]
+  }
+}
