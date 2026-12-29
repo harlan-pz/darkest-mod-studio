@@ -2,9 +2,7 @@
 
 [MIT](LICENSE) · [Code signing policy](SIGNING.md) · [Privacy](SIGNING.md#privacy-policy) · [Windows builds](https://github.com/harlan-pz/darkest-mod-studio/actions/workflows/windows.yml)
 
-v0.1.0 is unsigned. We are applying for SignPath Foundation code signing.
-
-[简体中文](README.md) · English　|　[Download for Windows x64](https://github.com/harlan-pz/darkest-mod-studio/releases/latest) · [Releases](https://github.com/harlan-pz/darkest-mod-studio/releases)
+[简体中文](README.md) · English　|　[Download v0.1.1 · Windows x64](https://github.com/harlan-pz/darkest-mod-studio/releases/tag/v0.1.1) · [Releases](https://github.com/harlan-pz/darkest-mod-studio/releases)
 
 An unofficial desktop launcher for the Steam edition of **Darkest Dungeon I**. Sort your mods once and save the load order as a preset. Start a new estate with the entire preset, or link different presets to different campaigns.
 
@@ -12,11 +10,15 @@ An unofficial desktop launcher for the Steam edition of **Darkest Dungeon I**. S
 
 > Screenshots show the launcher with fictional campaigns, sample mods and illustrative icons. Install the game, DLC and mods separately.
 
-## Changes in 0.1.1
+## Download and upgrade
 
-Campaigns can contain automatic backups and Crimson Court progress folders. Inspect mod conflicts by feature, preview static skins, and compare proposed load orders. Browse monster, trinket and alchemy reference tabs independently of the game extension.
+Download [Darkest-Mod-Studio-0.1.1-x64-setup.exe](https://github.com/harlan-pz/darkest-mod-studio/releases/download/v0.1.1/Darkest-Mod-Studio-0.1.1-x64-setup.exe) under **Assets** on the [v0.1.1 release page](https://github.com/harlan-pz/darkest-mod-studio/releases/tag/v0.1.1). This build is **unsigned**. Windows may report an unknown publisher. To check the download, open PowerShell in the download folder and compare the result below with [SHA256SUMS.txt](https://github.com/harlan-pz/darkest-mod-studio/releases/download/v0.1.1/SHA256SUMS.txt). A matching checksum cannot verify the publisher’s identity.
 
-In-game alchemy requires [Random Trinkets 1.0.2](mods/RandomTrinkets/) and [DME 1.0.1](packages/dme/). DME backs up and replaces the original SDL2.dll on Steam Windows x64 build 27064903. Back up your campaign and keep the mod enabled after rolling items. Some new content is in Simplified Chinese.
+```powershell
+Get-FileHash .\Darkest-Mod-Studio-0.1.1-x64-setup.exe -Algorithm SHA256
+```
+
+**Missing a campaign?** Version 0.1.1 fixes a read failure affecting saves with subfolders. Leave `backup`, `plot_crimson_court_1` and `plot_crimson_court_2` in place, let Steam Cloud sync and click **Rescan**. The launcher reads the current campaign from the slot root and preserves nested folders during full backups and restores. A slot containing only a backup stays unavailable for new campaigns.
 
 ## Start your first campaign
 
@@ -32,10 +34,27 @@ An existing campaign without a linked preset keeps its recorded mods and load or
 ![Mod library with priorities, favorites, filters and a preview panel](docs/screenshots/mods-en.png)
 
 - **Browse and reorder.** Search by name, tag, class or Workshop ID. Inspect images, files and dependencies. Select multiple mods, group them, mark favorites or move them to a specific position. Undo and redo are available. Disabled mods keep their place in **All** until you choose **Disabled last**.
-- **Review conflicts.** Check duplicate IDs, file overrides, manual dependencies and some missing references. Overrides can be intentional. These checks cannot guarantee script compatibility.
 - **Share presets.** Click a card to select it or **Edit mods** to open the library. Import and export v3 presets or v1 launch configurations. The JSON contains references, so recipients still need the mods installed.
 
 ![Preset cards with duplicate, rename and export actions](docs/screenshots/presets-en.png)
+
+## Which mod takes priority?
+
+Open **Conflicts → Gameplay** and search by feature, mod or file. Here, mod #6 allows three trinket slots and #9 allows six. Click **Preview first** on #9 to see how the same change would also shrink the expedition bag and the store. Choose **Apply to profile** to keep the new order or **Cancel preview** to leave it unchanged.
+
+![Two mods set different limits for equipped trinkets, the expedition bag and the trinket store](docs/screenshots/conflicts-en.png)
+
+**Appearance** can preview static skins when the required assets are available. Expand **Files & priority** to inspect sources. Identical files are collapsed by default. Check missing dependencies and duplicate definitions separately. Verify scripts, runtime merges and animations in the game.
+
+## Alchemy Affixes and codices
+
+Search the 72 entries in **Alchemy Affixes** by name, condition or ID. Filter by **Special**, **Passive** or **Conditional**, or select a base trinket to see eligible affixes. In this example, *guarded* triggers when a hero guarding an ally loses health to a single-target attack. Direct hits and intercepted hits both count. A new trigger refreshes the two-round duration.
+
+![The guarded affix with effects by quality, potential costs and eligible base trinkets](docs/screenshots/alchemy-en.png)
+
+You can browse the affixes, trinkets, monsters and bosses without installing DME. Some affix descriptions and game content are in Simplified Chinese.
+
+For in-game rolls, exit the game, back up your campaign and check that you have Steam Windows x64 build `27064903`. Choose **Engine → Install DME** to install the included [DME 1.0.1](packages/dme/). This backs up and replaces the game’s `SDL2.dll`. Install [Random Trinkets 1.0.2](mods/RandomTrinkets/) separately, rescan and enable it in your campaign preset. Keep the mod enabled for campaigns with rolled trinkets. If a tooltip lists several possible effects for items with the same name, check the item by position in the alchemy workshop.
 
 ## Campaigns and saves
 

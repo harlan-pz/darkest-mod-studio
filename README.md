@@ -2,9 +2,7 @@
 
 [MIT](LICENSE) · [Code signing policy](SIGNING.md) · [Privacy](SIGNING.md#privacy-policy) · [Windows builds](https://github.com/harlan-pz/darkest-mod-studio/actions/workflows/windows.yml)
 
-v0.1.0 未签名，项目正在申请 SignPath Foundation 免费签名。
-
-简体中文 · [English](README.en.md)　|　[下载 Windows x64 安装包](https://github.com/harlan-pz/darkest-mod-studio/releases/latest) · [发布记录](https://github.com/harlan-pz/darkest-mod-studio/releases)
+简体中文 · [English](README.en.md)　|　[下载 v0.1.1 · Windows x64](https://github.com/harlan-pz/darkest-mod-studio/releases/tag/v0.1.1) · [发布记录](https://github.com/harlan-pz/darkest-mod-studio/releases)
 
 为《暗黑地牢 1》Steam 版制作的非官方桌面启动器。把常用的几十个模组排好顺序，保存成一套方案。下次开局只需选中方案和空槽，已有战役也可以各用一套模组。
 
@@ -12,11 +10,15 @@ v0.1.0 未签名，项目正在申请 SignPath Foundation 免费签名。
 
 > 截图来自启动器界面，使用虚构的战役、模组及示例图标。游戏、DLC 和模组需自行安装。
 
-## 0.1.1 更新
+## 下载与更新
 
-战役读取支持自动备份和庭院进度子目录。模组冲突分析可以按功能查看来源、静态皮肤预览和调序结果。新增怪物、饰品及炼金词条图鉴，图鉴可以独立使用。
+在 [v0.1.1 发布页](https://github.com/harlan-pz/darkest-mod-studio/releases/tag/v0.1.1) 的 **Assets** 下下载 [Darkest-Mod-Studio-0.1.1-x64-setup.exe](https://github.com/harlan-pz/darkest-mod-studio/releases/download/v0.1.1/Darkest-Mod-Studio-0.1.1-x64-setup.exe)。本版**未签名**，Windows 可能会提示发布者未知。要核对下载是否完整，在下载目录打开 PowerShell，运行以下命令，将结果与 [SHA256SUMS.txt](https://github.com/harlan-pz/darkest-mod-studio/releases/download/v0.1.1/SHA256SUMS.txt) 比较。校验值不能证明发布者身份。
 
-游戏内随机词条需要单独启用 [Random Trinkets 1.0.2](mods/RandomTrinkets/) 和安装 [DME 1.0.1](packages/dme/)。限 Steam Windows x64 Build 27064903。引擎安装会先备份原版 SDL2.dll，再替换为扩展版本。请先备份战役，已有词条的存档请保持模组启用。部分新增内容使用简体中文。
+```powershell
+Get-FileHash .\Darkest-Mod-Studio-0.1.1-x64-setup.exe -Algorithm SHA256
+```
+
+**旧档读不出来？** 0.1.1 修复了部分战役含子目录时无法读取的问题。保留 `backup`、`plot_crimson_court_1`、`plot_crimson_court_2` 等目录，等 Steam 云同步完成后点击 **重新扫描**。启动器从槽位根目录识别当前战役，整槽备份和恢复会保留子目录。如果只剩自动备份，启动器不会把它当作当前战役或允许在该槽新建战役。
 
 ## 第一次开局
 
@@ -32,10 +34,27 @@ v0.1.0 未签名，项目正在申请 SignPath Foundation 免费签名。
 ![模组库的加载顺序、筛选、收藏与详情预览](docs/screenshots/mods-zh.png)
 
 - **浏览和排序**　搜索名称、标签、职业或工坊 ID。查看图片、文件和依赖。支持多选、分组、收藏、置顶、置底、指定位置、撤销与重做。停用模组会保留它在“全部”中的位置，点击“未启用置低”才统一移到末尾。
-- **排查冲突**　检查重复 ID、文件覆盖、手动指定的前置和部分缺失引用。覆盖可能是作者的设计，检查结果不能保证所有脚本兼容。
 - **切换和分享**　点击方案卡片选中方案，点击“编辑模组”进入模组库。可导入或导出 v3 方案及 v1 启动配置。JSON 不含模组文件，接收方需要安装对应模组。
 
 ![预设方案卡片，可复制、重命名和导出](docs/screenshots/presets-zh.png)
+
+## 哪个模组会生效？
+
+在 **冲突检查 → 功能** 中搜索模组、功能或文件。下图中，优先级第 6 的模组把饰品栏设为 3 格，第 9 的模组设为 6 格。点第 9 项的 **模拟优先使用**，同时核对背包和商店会少几格。满意后再点 **应用到方案**，也可以取消模拟。
+
+![冲突检查对比两个模组的饰品栏、探险背包和饰品商店上限](docs/screenshots/conflicts-zh.png)
+
+**外观** 可在资源齐全时预览静态皮肤。**源文件与优先级** 可查看具体文件。相同文件默认折叠，缺少前置、重复定义等问题请单独核对。脚本、运行时合并和实际动画仍需进游戏确认。
+
+## 炼金词条与图鉴
+
+在 **炼金词条** 搜索名称、触发条件或 ID，按功能、常驻、条件筛选 72 个词条。点选基底饰品可以反查适用词条。下图的「坚守」在守护队友期间受到单体攻击并掉血后触发，直击和代挡都算。再次触发会刷新两回合的持续时间。
+
+![坚守的触发条件、品质效果、潜力消耗和适用饰品](docs/screenshots/alchemy-zh.png)
+
+查看图鉴无需安装 DME。左侧还可打开 **饰品图鉴**、**怪物图鉴** 和 **Boss 图鉴**。
+
+要在游戏中使用随机词条，请先退出游戏、备份战役，确认是 Steam Windows x64 Build `27064903`。在 **引擎扩展 → 一键安装 DME** 安装随启动器提供的 [DME 1.0.1](packages/dme/)，这一步会备份并替换游戏目录的 `SDL2.dll`。再按 [Random Trinkets 1.0.2 安装说明](mods/RandomTrinkets/) 单独安装模组，重新扫描并加入战役方案。已有词条的战役请保持模组启用。同名饰品出现多组候选时，请到炼金工坊按位置核对。
 
 ## 战役与存档
 
