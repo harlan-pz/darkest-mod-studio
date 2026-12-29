@@ -12,6 +12,12 @@ v0.1.0 未签名，项目正在申请 SignPath Foundation 免费签名。
 
 > 截图来自启动器界面，使用虚构的战役、模组及示例图标。游戏、DLC 和模组需自行安装。
 
+## 0.1.1 更新
+
+战役读取支持自动备份和庭院进度子目录。模组冲突分析可以按功能查看来源、静态皮肤预览和调序结果。新增怪物、饰品及炼金词条图鉴，图鉴可以独立使用。
+
+游戏内随机词条需要单独启用 [Random Trinkets 1.0.2](mods/RandomTrinkets/) 和安装 [DME 1.0.1](packages/dme/)。限 Steam Windows x64 Build 27064903。引擎安装会先备份原版 SDL2.dll，再替换为扩展版本。请先备份战役，已有词条的存档请保持模组启用。部分新增内容使用简体中文。
+
 ## 第一次开局
 
 1. 在 Windows x64 上登录 Steam，安装《暗黑地牢 1》，等待创意工坊下载完成。建议先从 Steam 运行一次游戏，退出后等待云同步结束。
@@ -53,4 +59,4 @@ pnpm.cmd check
 pnpm.cmd desktop:dev
 ```
 
-退出开发窗口后运行 `pnpm.cmd desktop:installer` 生成 NSIS 安装包，位于 `apps/mod-studio/src-tauri/target/release/bundle/nsis/`。前端使用 React 和 TypeScript，桌面端使用 Tauri 2 和 Rust。此项目与 Red Hook Studios 及 Valve 无隶属关系。
+需要内置引擎时，请先按 [DME 构建步骤](packages/dme/README.md#构建) 编译经过校验的源码并设置环境变量 DMS_REQUIRE_DME=1。退出开发窗口后运行 `pnpm.cmd desktop:installer` 生成 NSIS 安装包，位于 `apps/mod-studio/src-tauri/target/release/bundle/nsis/`。前端使用 React 和 TypeScript，桌面端使用 Tauri 2 和 Rust。此项目与 Red Hook Studios 及 Valve 无隶属关系。

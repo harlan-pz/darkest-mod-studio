@@ -11,7 +11,7 @@ fn put(b: &mut [u8], p: usize, v: usize) {
     b[p..p + 4].copy_from_slice(&(v as u32).to_le_bytes());
 }
 
-// Ordinary edits change only leaf payloads. Quirk edits use Writer below.
+// Ordinary edits change only leaf payloads. Collection edits use Writer below.
 pub(super) struct File<'a> {
     b: &'a [u8],
     fields: Vec<Field<'a>>,
@@ -146,8 +146,7 @@ impl<'a> File<'a> {
     }
 }
 
-// Changing the number of quirks shifts object numbers as well as field offsets.
-// Rebuild only the nested hero file, retaining every other field and its bytes.
+// Changing a collection shifts object numbers as well as field offsets.
 struct Writer<'a> {
     book: &'a serde_json::Value,
     objects: Vec<u8>,
@@ -264,7 +263,7 @@ impl Writer<'_> {
 }
 
 impl File<'_> {
-    fn boolean(&self, i: usize) -> Option<bool> {
+    pub fn boolean(&self, i: usize) -> Option<bool> {
         let field = self.fields[i];
         match self.b.get(field.payload..field.stop)? {
             [0] => Some(false),
@@ -308,6 +307,10 @@ impl File<'_> {
             next.as_object()?,
             0,
         )?;
+        let out = self.rebuild(w)?;
+        (File::read(&out)?.quirks()? == *next).then_some(out)
+    }
+    fn rebuild(&self, w: Writer<'_>) -> Option<Vec<u8>> {
         let mut out = self.b[..64].to_vec();
         let table = 64 + w.objects.len();
         for (offset, value) in [
@@ -323,9 +326,6 @@ impl File<'_> {
         out.extend(w.objects);
         out.extend(w.fields);
         out.extend(w.bytes);
-        if File::read(&out)?.quirks()? != *next {
-            return None;
-        }
         Some(out)
     }
 }

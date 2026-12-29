@@ -1,0 +1,8 @@
+{
+  "id": "random_trinkets",
+  "title": "Random Trinkets",
+  "version": "1.0.2",
+  "api": "1",
+  "entry": "main.lua",
+  "permissions": "loot ui tooltip combat inventory.write catalog"
+}

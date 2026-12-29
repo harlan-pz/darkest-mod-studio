@@ -1,0 +1,8 @@
+<project>
+  <Title>DME Inventory Example</Title>
+  <Language>schinese</Language>
+  <Visibility>private</Visibility>
+  <UploadMode>dont_submit</UploadMode>
+  <VersionMajor>1</VersionMajor>
+  <VersionMinor>0</VersionMinor>
+</project>

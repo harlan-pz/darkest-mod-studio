@@ -1,0 +1,155 @@
+.mcPortrait canvas {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  min-height: 0;
+  min-width: 0;
+  filter: drop-shadow(0 4px 4px #0006);
+}
+.mcCount {
+  color: var(--gold);
+  gap: 10px;
+  white-space: nowrap;
+}
+.mc .tcGrid {
+  grid-template-columns: repeat(auto-fill, minmax(152px, 1fr));
+}
+.mc .tcCard {
+  background: radial-gradient(ellipse at 50% 44%, #363239, #1d1f26 75%);
+}
+.mc .tcCard[aria-pressed="true"] {
+  background: radial-gradient(ellipse at 50% 44%, #514232, var(--soft));
+}
+.mc .tcCard .mcPortrait {
+  width: 100%;
+  height: 125px;
+}
+.mc .tcTitle .mcPortrait {
+  width: 40%;
+  height: 152px;
+}
+.mcVersions {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-top: 5px;
+}
+.mcVersions button {
+  font:
+    12px Consolas,
+    monospace;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: 4px 8px;
+  min-height: 26px;
+}
+.mcVersions button[aria-pressed="true"] {
+  border-color: var(--gold);
+  color: var(--gold);
+  background: var(--soft);
+}
+.mcStats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  font-variant-numeric: tabular-nums;
+}
+.mcStats b {
+  display: block;
+  font-size: 19px;
+}
+.mcMeta {
+  color: #bdbcc6;
+  font-size: 13px;
+  border-bottom: 1px solid var(--line);
+  padding: 7px 0 13px;
+}
+.mcRes {
+  display: grid;
+  grid-template-columns: 64px 1fr 56px;
+  gap: 9px;
+  align-items: center;
+  padding: 4px 0;
+  font-size: 13px;
+}
+.mcRes b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.mcRes i {
+  display: block;
+  background: #32323c;
+  height: 5px;
+  border-radius: 3px;
+}
+.mcRes i i {
+  background: var(--gold);
+}
+.mcSkill {
+  padding: 14px 0;
+}
+.mcSkill b {
+  font-size: 15px;
+  color: var(--gold);
+}
+.mcSkill .tcCopy {
+  padding-bottom: 0;
+}
+.mcExplanation {
+  display: block;
+  margin: 14px 0 0;
+  line-height: 1.55;
+}
+.mcHit {
+  margin: 5px 0;
+  font-variant-numeric: tabular-nums;
+}
+.mcEffect {
+  margin-top: 8px;
+  padding-left: 9px;
+  border-left: 2px solid var(--gold);
+  line-height: 1.55;
+}
+.mcEffect span {
+  color: var(--gold);
+  margin-right: 8px;
+  font-size: 12px;
+}
+.mcEffect small {
+  font-variant-numeric: tabular-nums;
+}
+.mcExtra {
+  margin-top: 7px;
+  color: #c0ccde;
+}
+.mcSkill .mcIds {
+  margin-top: 8px;
+  font-size: 12px;
+}
+.mcIds summary:hover {
+  color: var(--gold);
+}
+.mcIds code {
+  padding-left: 12px;
+}
+@media (max-width: 1160px) {
+  .mc .tcGrid {
+    grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  }
+  .mc .tcTitle .mcPortrait {
+    height: 120px;
+    width: 36%;
+  }
+  .mc .tcCard .mcPortrait {
+    height: 104px;
+  }
+  .mc .tcNav {
+    gap: 8px;
+  }
+  .mc .tcNav .tabs {
+    gap: 8px;
+  }
+  .mc .tcNav .tabs button {
+    padding-inline: 2px;
+  }
+}

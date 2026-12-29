@@ -1,0 +1,18 @@
+effect: .name "RT4 finish 3" .target "performer" .chance 100% .buff_ids "rt4_finish_3" .duration 1 .buff_duration_type combat_end .on_hit true .on_miss true .queue true .can_apply_on_death true
+effect: .name "RT4 finish 4" .target "performer" .chance 100% .buff_ids "rt4_finish_4" .duration 1 .buff_duration_type combat_end .on_hit true .on_miss true .queue true .can_apply_on_death true
+effect: .name "RT4 finish 5" .target "performer" .chance 100% .buff_ids "rt4_finish_5" .duration 1 .buff_duration_type combat_end .on_hit true .on_miss true .queue true .can_apply_on_death true
+effect: .name "RT4 aid 3" .target "target" .chance 100% .buff_ids "rt4_aid_3" .duration 1 .buff_duration_type combat_end .on_hit true .on_miss true .queue true .can_apply_on_death true
+effect: .name "RT4 aid 4" .target "target" .chance 100% .buff_ids "rt4_aid_4" .duration 1 .buff_duration_type combat_end .on_hit true .on_miss true .queue true .can_apply_on_death true
+effect: .name "RT4 aid 5" .target "target" .chance 100% .buff_ids "rt4_aid_5" .duration 1 .buff_duration_type combat_end .on_hit true .on_miss true .queue true .can_apply_on_death true
+effect: .name "RT4 grit 3" .target "performer" .chance 100% .buff_ids "rt4_grit_3" .duration 1 .buff_duration_type combat_end .on_hit true .on_miss false .queue true .can_apply_on_death true
+effect: .name "RT4 grit 4" .target "performer" .chance 100% .buff_ids "rt4_grit_4" .duration 1 .buff_duration_type combat_end .on_hit true .on_miss false .queue true .can_apply_on_death true
+effect: .name "RT4 grit 5" .target "performer" .chance 100% .buff_ids "rt4_grit_5" .duration 1 .buff_duration_type combat_end .on_hit true .on_miss false .queue true .can_apply_on_death true
+effect: .name "RT4 sidestep 3" .target "performer" .chance 100% .buff_ids "rt4_sidestep_3" .duration 2 .on_hit false .on_miss true .queue true .can_apply_on_death true
+effect: .name "RT4 sidestep 4" .target "performer" .chance 100% .buff_ids "rt4_sidestep_4" .duration 2 .on_hit false .on_miss true .queue true .can_apply_on_death true
+effect: .name "RT4 sidestep 5" .target "performer" .chance 100% .buff_ids "rt4_sidestep_5" .duration 2 .on_hit false .on_miss true .queue true .can_apply_on_death true
+effect: .name "RT4 guarded 3" .target "performer" .chance 100% .buff_ids "rt4_guarded_3" .duration 2 .on_hit true .on_miss false .queue true .can_apply_on_death true
+effect: .name "RT4 guarded 4" .target "performer" .chance 100% .buff_ids "rt4_guarded_4" .duration 2 .on_hit true .on_miss false .queue true .can_apply_on_death true
+effect: .name "RT4 guarded 5" .target "performer" .chance 100% .buff_ids "rt4_guarded_5" .duration 2 .on_hit true .on_miss false .queue true .can_apply_on_death true
+effect: .name "RT4 clear 3" .target "performer" .chance 100% .buff_ids "rt4_clear_3" .duration 1 .buff_duration_type combat_end .on_hit true .on_miss false .queue true .can_apply_on_death true
+effect: .name "RT4 clear 4" .target "performer" .chance 100% .buff_ids "rt4_clear_4" .duration 1 .buff_duration_type combat_end .on_hit true .on_miss false .queue true .can_apply_on_death true
+effect: .name "RT4 clear 5" .target "performer" .chance 100% .buff_ids "rt4_clear_5" .duration 1 .buff_duration_type combat_end .on_hit true .on_miss false .queue true .can_apply_on_death true

@@ -2,6 +2,7 @@ import { tr } from "./i18n";
 import type { Rules } from "./rules";
 export type Launch = { name: string; source: string };
 export type Mod = {
+  requiresDme?: boolean;
   id: string;
   title: string;
   folder: string;

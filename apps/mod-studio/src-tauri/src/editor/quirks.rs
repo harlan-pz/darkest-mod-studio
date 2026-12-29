@@ -1,13 +1,13 @@
 use super::*;
-mod effects;
-mod text;
+pub(super) mod effects;
+pub(super) mod text;
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Language {
     Chinese,
     English,
 }
 impl Language {
-    fn pick(self, zh: &'static str, en: &'static str) -> &'static str {
+    pub(super) fn pick(self, zh: &'static str, en: &'static str) -> &'static str {
         match self {
             Self::Chinese => zh,
             Self::English => en,
@@ -15,7 +15,7 @@ impl Language {
     }
 }
 
-fn files(root: &Path, folder: &str) -> Vec<(String, PathBuf)> {
+pub(super) fn files(root: &Path, folder: &str) -> Vec<(String, PathBuf)> {
     let mut paths = Vec::new();
     let dir = root.join(folder);
     if !dir.is_dir() || saves::plain(&dir).is_err() {
@@ -36,7 +36,7 @@ fn files(root: &Path, folder: &str) -> Vec<(String, PathBuf)> {
     paths
 }
 
-fn list(v: &Value) -> Vec<&str> {
+pub(super) fn list(v: &Value) -> Vec<&str> {
     v.as_array()
         .into_iter()
         .flatten()
@@ -73,7 +73,7 @@ fn roots(game: &Path, items: &Catalog, meta: &Value) -> Vec<(PathBuf, String)> {
     all
 }
 
-fn definitions(
+pub(super) fn definitions(
     roots: &[(PathBuf, String)],
     folder: &str,
     suffix: &str,

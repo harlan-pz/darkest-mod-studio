@@ -2,6 +2,7 @@
 mod campaign;
 mod catalog;
 mod editor;
+mod engine;
 mod environment;
 mod saves;
 use catalog::{Catalog, Locations};
@@ -22,6 +23,8 @@ fn err(e: impl std::fmt::Display) -> String {
 #[derive(Default)]
 struct Data {
     items: Mutex<Catalog>,
+    trinket_images: Mutex<editor::trinkets::Images>,
+    monster_images: Mutex<editor::trinkets::Images>,
     ops: Mutex<()>,
 }
 fn home() -> Result<PathBuf, String> {
@@ -199,6 +202,8 @@ fn start(
     if !exe.is_file() {
         return Err("找不到游戏程序".into());
     }
+    engine::check_dependencies(&l.game, items, ids)?;
+    let mut cmd = Command::new(exe);
     let dir = l.home.join("launches");
     fs::create_dir_all(&dir).map_err(err)?;
     let file = dir.join(format!("{}.json", saves::now()));
@@ -207,7 +212,6 @@ fn start(
         saves::backup(l, i, token)?;
     }
     saves::verify(&slot, token)?;
-    let mut cmd = Command::new(exe);
     cmd.env("SteamAppId", "262060").arg("-skipvalidation");
     let profile = format!("steam_profile_{i}");
     cmd.current_dir(&l.game)
@@ -330,6 +334,13 @@ fn main() {
         .manage(Data::default())
         .invoke_handler(tauri::generate_handler![
             scan,
+            editor::impact::impact_report,
+            editor::impact::preview::impact_preview,
+            engine::engine,
+            editor::trinkets::trinkets,
+            editor::trinkets::trinket_icons,
+            editor::monsters::monsters,
+            editor::monsters::monster_icons,
             files,
             media,
             environment::pick_game,

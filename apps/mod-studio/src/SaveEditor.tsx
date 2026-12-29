@@ -353,7 +353,12 @@ export function SaveEditor({ slot, account, busy, save }: Props) {
                   disabled={protectedTrait}
                   options={
                     protectedTrait
-                      ? [{ value: h.virtue, label: h.affliction || h.virtue }]
+                      ? [
+                          {
+                            value: h.virtue,
+                            label: h.affliction || h.virtue,
+                          },
+                        ]
                       : Object.entries(virtues).map(([value, label]) => ({
                           value,
                           label: tr(label),

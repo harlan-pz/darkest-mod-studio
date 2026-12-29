@@ -24,7 +24,7 @@ fn clean(s: &str) -> String {
 fn compiled(
     bytes: &[u8],
     v2: bool,
-    wanted: &BTreeSet<u32>,
+    wanted: Option<&BTreeSet<u32>>,
     strings: &mut BTreeMap<u32, String>,
 ) -> Option<()> {
     let (start, end, table, data) = if v2 {
@@ -47,8 +47,11 @@ fn compiled(
     }
     for i in (start..end).step_by(12) {
         let hash = number(bytes, i)? as u32;
-        if !wanted.contains(&hash) || strings.contains_key(&hash) {
+        if wanted.is_some_and(|set| !set.contains(&hash)) || strings.contains_key(&hash) {
             continue;
+        }
+        if wanted.is_none() && strings.len() >= 30_000 {
+            break;
         }
         let index = if v2 {
             let first = end + 8 * number(bytes, i + 4)?;
@@ -78,7 +81,21 @@ fn compiled(
     Some(())
 }
 
-fn xml(bytes: &[u8], lang: &str, wanted: &BTreeSet<u32>, strings: &mut BTreeMap<u32, String>) {
+pub(in crate::editor) fn table(bytes: &[u8], ext: &str, lang: &str) -> BTreeMap<u32, String> {
+    let mut strings = BTreeMap::new();
+    if ext == "xml" {
+        xml(bytes, lang, None, &mut strings)
+    } else {
+        compiled(bytes, ext == "loc2", None, &mut strings);
+    }
+    strings
+}
+fn xml(
+    bytes: &[u8],
+    lang: &str,
+    wanted: Option<&BTreeSet<u32>>,
+    strings: &mut BTreeMap<u32, String>,
+) {
     let mut parser = Reader::from_reader(bytes);
     let mut active = false;
     let mut key = None;
@@ -94,7 +111,10 @@ fn xml(bytes: &[u8], lang: &str, wanted: &BTreeSet<u32>, strings: &mut BTreeMap<
                 };
                 match tag.name().as_ref() {
                     "language" => active = id() == lang,
-                    "entry" if active => key = Some(key_id(&id())).filter(|n| wanted.contains(n)),
+                    "entry" if active => {
+                        key =
+                            Some(key_id(&id())).filter(|n| wanted.is_none_or(|set| set.contains(n)))
+                    }
                     _ => (),
                 }
             }
@@ -121,7 +141,7 @@ fn xml(bytes: &[u8], lang: &str, wanted: &BTreeSet<u32>, strings: &mut BTreeMap<
     }
 }
 
-pub(super) fn read(
+pub(in crate::editor) fn read(
     roots: &[(PathBuf, String)],
     wanted: &BTreeSet<u32>,
     language: Language,
@@ -152,9 +172,9 @@ pub(super) fn read(
                     }
                     if let Ok(buf) = fs::read(p) {
                         if is_xml {
-                            xml(&buf, lang, wanted, &mut strings);
+                            xml(&buf, lang, Some(wanted), &mut strings);
                         } else {
-                            compiled(&buf, ext == "loc2", wanted, &mut strings);
+                            compiled(&buf, ext == "loc2", Some(wanted), &mut strings);
                         }
                     }
                 }
@@ -172,9 +192,9 @@ mod tests {
         let mut names = BTreeMap::new();
         let hash = key_id("str_quirk_name_m");
         let ids = BTreeSet::from([hash]);
-        xml(r#"<language id="schinese"><entry id="str_quirk_name_m"><![CDATA[{colour_start|x}测试{colour_end}]]></entry></language>"#.as_bytes(),"schinese",&ids,&mut names);
+        xml(r#"<language id="schinese"><entry id="str_quirk_name_m"><![CDATA[{colour_start|x}测试{colour_end}]]></entry></language>"#.as_bytes(),"schinese",Some(&ids),&mut names);
         assert_eq!(names[&hash], "测试");
         assert_eq!(clean("<c>ABCDEF速度</c> +10%%"), "速度 +10%");
-        assert!(compiled(&[255; 16], true, &ids, &mut names).is_none());
+        assert!(compiled(&[255; 16], true, Some(&ids), &mut names).is_none());
     }
 }

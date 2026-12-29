@@ -1,0 +1,8 @@
+{
+  "id": "inventory_example",
+  "title": "DME Inventory Example",
+  "api": "1",
+  "version": "1.0.0",
+  "entry": "main.lua",
+  "permissions": "ui"
+}

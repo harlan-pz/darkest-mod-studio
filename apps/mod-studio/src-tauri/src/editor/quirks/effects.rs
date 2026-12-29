@@ -22,7 +22,27 @@ fn word(lang: Language, s: &str) -> &str {
         "eldritch" => lang.pick("异魔", "Eldritch"),
         "man" => lang.pick("人类", "Human"),
         "unholy" | "Unholy" => lang.pick("邪秽", "Unholy"),
-        "husk" => lang.pick("空壳", "Husk"),
+        "husk" => lang.pick("瘪壳怪", "Husk"),
+        "vampire" => lang.pick("血裔", "Bloodsucker"),
+        "stonework" => lang.pick("石雕", "Stonework"),
+        "corpse" => lang.pick("尸体", "Corpse"),
+        "unfortunate_soul" => lang.pick("磨坊主", "Miller"),
+        "thing" => lang.pick("星空怪", "Thing from the Stars"),
+        "fanatic" => lang.pick("狂信者", "Fanatic"),
+        "tagged" => lang.pick("标记", "Marked"),
+        "stunned" => lang.pick("眩晕", "Stunned"),
+        "transform" => lang.pick("变身", "Transform"),
+        "darkest_eye" => lang.pick("启示", "Revelation"),
+        "grind_the_grist" => lang.pick("收割", "The Reaping"),
+        "stance_aggressive" => lang.pick("进攻姿态", "Aggressive stance"),
+        "spice" => lang.pick("碎片尘埃", "Shard Dust"),
+        "bandage" => lang.pick("绷带", "Bandage"),
+        "dog_treats" => lang.pick("狗粮", "Dog Treats"),
+        "holy_water" => lang.pick("圣水", "Holy Water"),
+        "laudanum" => lang.pick("鸦片酊", "Laudanum"),
+        "medicinal_herbs" => lang.pick("药草", "Medicinal Herbs"),
+        "disease_vampire_blood_lust" => lang.pick("猩红诅咒·血怒", "Bloodlust"),
+        "disease_vampire_wasting" => lang.pick("猩红诅咒·凋零", "Wasting"),
         "gambling" => lang.pick("赌博", "Gambling"),
         "brothel" => lang.pick("妓院", "Brothel"),
         "meditation" => lang.pick("冥想", "Meditation"),
@@ -61,7 +81,32 @@ fn condition(lang: Language, b: &Value) -> String {
         "hpabove" => local_format!(lang, "生命 > {}%", "HP > {}%", num(f * 100.0)),
         "stress_above" => local_format!(lang, "压力 > {}", "Stress > {}", num(f)),
         "in_dungeon" | "in_activity" => local_format!(lang, "在{s}", "In {s}"),
-        "monsterType" | "attacking_monster_type" => local_format!(lang, "对{s}", "Vs. {s}"),
+        "monsterType" | "actorStatus" | "actor_base_class" => {
+            local_format!(lang, "对{s}目标", "Vs. {s}")
+        }
+        "attacking_monster_type" => local_format!(lang, "被{s}攻击", "Attacked by {s}"),
+        "in_rank" => local_format!(lang, "{}号位", "Rank {}", num(f + 1.)),
+        "target_in_rank" => local_format!(lang, "目标在{}号位", "Target in rank {}", num(f + 1.)),
+        "monsterSize" => local_format!(lang, "对体型{}", "Vs. size {}", num(f)),
+        "stress_below" => local_format!(lang, "压力 < {}", "Stress < {}", num(f)),
+        "has_item_id" => local_format!(lang, "携带{s}", "With {s}"),
+        "has_quirk" => local_format!(lang, "拥有{s}", "With {s}"),
+        "at_deaths_door" => lang.pick("死门", "At Death’s Door").into(),
+        "is_guarding" => lang.pick("守护", "Guarding").into(),
+        "is_vampire" => lang.pick("患猩红诅咒", "Crimson Curse").into(),
+        "target_is_vampire" => lang
+            .pick("目标患猩红诅咒", "Target has the Crimson Curse")
+            .into(),
+        "is_stealthed" => lang.pick("潜行", "Stealthed").into(),
+        "riposte" => lang.pick("反击", "Riposte").into(),
+        "any_is_burning" => lang.pick("任意角色灼烧", "Anyone burning").into(),
+        "target_is_burning" => lang.pick("目标灼烧", "Target burning").into(),
+        "quest_uses_remaining_above" => {
+            return lang.pick("每剩一次任务，", "Per quest use left, ").into()
+        }
+        "negative_quirk_above" => {
+            return lang.pick("每个负面怪癖，", "Per negative quirk, ").into()
+        }
         "in_mode" => local_format!(lang, "处于 {s} 模式", "In {s} mode"),
         "target_is_stealthed" => lang.pick("目标潜行", "Stealthed target").into(),
         "monster_type_count_min" => local_format!(
@@ -78,7 +123,7 @@ fn condition(lang: Language, b: &Value) -> String {
         "walking_backwards" => lang.pick("后退时", "Walking backwards").into(),
         "no_trinkets" => lang.pick("未装备饰品", "No trinkets").into(),
         "skill" => local_format!(lang, "使用{s}", "Using {s}"),
-        "actorStatus" | "is_actor_status" => local_format!(lang, "处于{s}状态", "While {s}"),
+        "is_actor_status" => local_format!(lang, "处于{s}状态", "While {s}"),
         rule => format!("{rule} {s} {}", num(f)),
     };
     if b["is_false_rule"] == true {
@@ -91,7 +136,7 @@ fn condition(lang: Language, b: &Value) -> String {
         }
     }
 }
-pub(super) fn tooltip(b: &Value) -> String {
+pub(in crate::editor) fn tooltip(b: &Value) -> String {
     format!(
         "buff_stat_tooltip_{}_{}",
         b["stat_type"].as_str().unwrap_or(""),
@@ -141,7 +186,40 @@ fn buff(lang: Language, b: &Value, strings: &BTreeMap<u32, String>, paired: bool
         "resolve_check_percent" => lang.pick("美德概率", "Virtue chance"),
         "scouting_chance" => lang.pick("侦察概率", "Scouting chance"),
         "food_consumption_percent" => lang.pick("食物消耗", "Food consumption"),
-        "stress_dmg_received_percent" => lang.pick("受到的压力", "Stress received"),
+        "stress_dmg_received_percent" => match sub {
+            "hunger" => lang.pick("挨饿压力", "Hunger stress"),
+            "camping_eat" => lang.pick("扎营进食压力", "Camping meal stress"),
+            "mode" => lang.pick("变身期间压力", "Stress while transformed"),
+            _ => lang.pick("受到的压力", "Stress received"),
+        },
+        "hp_heal_received_percent" if sub == "eat" => lang.pick("进食治疗", "Healing from food"),
+        "stress_dmg_percent" => lang.pick("队伍压力", "Party stress"),
+        "resolve_xp_bonus_percent" => lang.pick("决心经验", "Resolve XP"),
+        "hp_dot_poison_duration_percent" => lang.pick("施加腐蚀时长", "Blight duration"),
+        "guard_duration_percent" => lang.pick("守护时长", "Guard duration"),
+        "hp_heal_dot_duration_received_percent" => {
+            lang.pick("受到的愈合时长", "Restoration duration received")
+        }
+        "random_target_attack_chance" => lang.pick("随机选敌概率", "Random target chance"),
+        "shard_reward_percent" => lang.pick("碎片奖励", "Shards earned"),
+        "hp_dot_burn_amount_percent" => lang.pick("施加灼烧量", "Burn applied"),
+        "guard_blocked" => return lang.pick("无法被守护", "Cannot be guarded").into(),
+        "wildfire_apply_adjacent_targets" => {
+            return lang
+                .pick(
+                    "烈火蔓延影响两个相邻目标",
+                    "Wildfire affects two adjacent targets",
+                )
+                .into()
+        }
+        "quirk_evolution_death_immune" => {
+            return lang
+                .pick("免疫猩红诅咒致死", "Immune to death from the Crimson Curse")
+                .into()
+        }
+        "vampire_evolution_duration" => {
+            return lang.pick("延长猩红诅咒渴血阶段", "Prolongs Craving").into()
+        }
         "stress_heal_received_percent" => lang.pick("受到的压力治疗", "Stress healing received"),
         "hp_heal_percent" => lang.pick("治疗技能效果", "Healing skills"),
         "hp_heal_received_percent" => lang.pick("受到的治疗", "Healing received"),
@@ -256,7 +334,7 @@ fn buff(lang: Language, b: &Value, strings: &BTreeMap<u32, String>, paired: bool
     format!("{}{label} {percent}", condition(lang, b))
 }
 
-pub(super) fn describe(
+pub(in crate::editor) fn describe(
     lang: Language,
     q: &Value,
     buffs: &BTreeMap<String, Value>,

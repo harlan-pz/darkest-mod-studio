@@ -1,0 +1,14 @@
+{
+  "name": "@darkest/hero-workshop",
+  "private": true,
+  "type": "module",
+  "exports": "./src/Workshop.tsx",
+  "scripts": {
+    "test": "vitest run && cargo test --manifest-path native/Cargo.toml",
+    "check": "tsc --noEmit && pnpm test"
+  },
+  "dependencies": {
+    "lucide-react": "0.468.0",
+    "react": "19.3.0"
+  }
+}

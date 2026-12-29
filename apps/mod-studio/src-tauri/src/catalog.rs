@@ -161,6 +161,22 @@ fn scan_one(
         }
         files.push(rel);
     }
+    let legacy_loot = files.iter().any(|f| f.eq_ignore_ascii_case("dme/loot.ini"));
+    let requires_dme = legacy_loot
+        || files
+            .iter()
+            .any(|f| f.eq_ignore_ascii_case("dme/manifest.json"));
+    if requires_dme {
+        categories.insert("机制");
+        if legacy_loot
+            || x.tags
+                .tags
+                .iter()
+                .any(|t| t.eq_ignore_ascii_case("Trinkets"))
+        {
+            categories.insert("饰品");
+        }
+    }
     if categories.contains("职业") {
         categories.remove("皮肤");
     }
@@ -213,7 +229,7 @@ fn scan_one(
     } else {
         json!({"name":title,"source":"mod_local_source"})
     };
-    let record = json!({"id":id,"title":title,"steam":steam,"published":if steam{folder.as_str()}else{&x.published_file_id},"guid":guid,"version":format!("{}.{}",x.version_major,x.version_minor),"tags":x.tags.tags,"description":desc,"cats":categories,"heroes":heroes,"size":size,"fileCount":files.len(),"imageCount":images.len(),"symbols":entries,"refs":refs,"path":p,"folder":folder,"launch":launch});
+    let record = json!({"requiresDme":requires_dme,"id":id,"title":title,"steam":steam,"published":if steam{folder.as_str()}else{&x.published_file_id},"guid":guid,"version":format!("{}.{}",x.version_major,x.version_minor),"tags":x.tags.tags,"description":desc,"cats":categories,"heroes":heroes,"size":size,"fileCount":files.len(),"imageCount":images.len(),"symbols":entries,"refs":refs,"path":p,"folder":folder,"launch":launch});
     Ok((
         id,
         Entry {

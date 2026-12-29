@@ -1,0 +1,273 @@
+.impact {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  padding: 16px 22px 8px;
+  gap: 12px;
+}
+.impactFilters {
+  gap: 6px;
+}
+.impact button[aria-pressed="true"] {
+  color: var(--gold);
+  border-color: color-mix(in srgb, var(--gold) 40%, transparent);
+  background: var(--soft);
+}
+.impact button[aria-pressed="true"] small,
+.impact .appearance {
+  color: var(--gold);
+}
+.impact .required {
+  color: #fc9388;
+}
+.impact .review {
+  color: #eeb675;
+}
+.impact .feature,
+.impact .winning span,
+.impactOutcome strong {
+  color: var(--green);
+}
+.impactBody {
+  display: grid;
+  grid-template-columns: clamp(220px, 24vw, 330px) minmax(0, 1fr);
+  gap: 16px;
+  min-height: 0;
+  flex: 1;
+}
+.impactRail {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+.impactRail .search {
+  flex: none;
+  width: 100%;
+  min-width: 0;
+}
+.impactList,
+.impactDetail {
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+.impactList button {
+  width: 100%;
+  text-align: left;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 12px 10px;
+  background: none;
+  border-color: transparent;
+  margin-bottom: 4px;
+}
+.impactList button span {
+  min-width: 0;
+  flex: 1;
+}
+.impactList b,
+.impactList small {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.impactList small {
+  margin-top: 4px;
+}
+.impactList svg:last-child {
+  color: var(--muted);
+}
+.impactDetail {
+  background: var(--paper);
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+  min-height: 0;
+}
+.impactDetail h2 {
+  margin: 4px 0;
+}
+.impactDetail h3 {
+  margin: 20px 0 8px;
+}
+.impactDetail p {
+  margin: 6px 0 12px;
+}
+.impactDetail > .flex {
+  margin-bottom: 8px;
+}
+.impactDetail .dropdown {
+  max-width: 100%;
+}
+.impactDetail > .dropdown {
+  margin-bottom: 8px;
+}
+.impactDetail > .flex .dropdown {
+  width: 130px;
+}
+.impactDetail button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.impactCompare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 12px 0;
+}
+.impactSource {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #14151a;
+  display: flex;
+  flex-direction: column;
+}
+.impactSource.chosen {
+  border-color: var(--gold);
+}
+.impactSource button:first-child {
+  background: none;
+  border-color: transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: left;
+  justify-content: flex-start;
+  padding: 10px 12px;
+  flex: 1;
+}
+.impactSource button:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.impactSource button:first-child:hover:not(:disabled) {
+  background: var(--soft);
+}
+.impactSource b {
+  display: block;
+  margin-top: 4px;
+  line-height: 1.5;
+}
+.impactSource button.flat {
+  font-size: 12px;
+  color: var(--muted);
+}
+.impactVisual {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 145px;
+  align-items: center;
+  color: var(--muted);
+  text-align: center;
+  font-size: 12px;
+}
+.impactPortrait {
+  position: absolute;
+  left: 0;
+  top: 6px;
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+}
+.impactArt {
+  width: 100%;
+  height: clamp(150px, 24vh, 275px);
+  object-fit: contain;
+}
+.impactOutcome {
+  background: #7bceb00b;
+  padding: 10px 14px;
+  border-left: 2px solid var(--green);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.impactOutcome p:last-child {
+  margin-bottom: 0;
+}
+.impactValues > div {
+  font-size: 13px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  line-height: 1.65;
+}
+.impactValues > div > div {
+  display: grid;
+  grid-template-columns: minmax(85px, 38%) minmax(0, 1fr);
+  gap: 10px;
+  padding-top: 3px;
+}
+.impactValues small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.impactValues span {
+  font-variant-numeric: tabular-nums;
+}
+.impactDetail summary {
+  cursor: pointer;
+  color: var(--muted);
+  padding: 12px 0;
+  font-size: 13px;
+}
+.impactDetail details p {
+  font-size: 12px;
+  margin: 0 0 5px;
+}
+.impactDetail summary:hover {
+  color: var(--gold);
+}
+.impactNote {
+  line-height: 1.5;
+}
+.impact > .warning {
+  margin: 0;
+}
+@media (max-width: 1150px) {
+  .impact {
+    padding: 12px 14px 6px;
+    gap: 8px;
+  }
+  .impactBody {
+    gap: 10px;
+  }
+  .impactDetail {
+    padding: 14px;
+  }
+  .impactFilters button {
+    padding: 0 8px;
+  }
+  .impactCompare {
+    gap: 8px;
+  }
+  .impactFilters {
+    gap: 4px;
+  }
+}
+.impactSlots {
+  margin-top: auto;
+  padding-top: 12px;
+  font-size: 14px;
+}
+.impactSlots > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+.impactSlots i {
+  display: block;
+  border: 1px solid #ffffff45;
+  border-radius: 3px;
+  width: 20px;
+  height: 22px;
+}
+.chosen .impactSlots i {
+  background: var(--soft);
+  border-color: var(--gold);
+}

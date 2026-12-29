@@ -21,6 +21,7 @@ jobs:
         shell: pwsh
     env:
       CARGO_TERM_COLOR: never
+      DMS_REQUIRE_DME: '1'
       RELEASE_TAG: ${{ github.event_name == 'push' && github.ref_type == 'tag' && github.repository == 'harlan-pz/darkest-mod-studio' && github.ref_name || '' }}
     outputs:
       version: ${{ steps.check.outputs.version }}
@@ -43,6 +44,15 @@ jobs:
           npm.cmd install --global pnpm@11.19.0
           pnpm.cmd install --frozen-lockfile
           cargo fetch --locked --manifest-path apps/mod-studio/src-tauri/Cargo.toml
+      - name: Build DME with pinned SDL and Lua sources
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          & "$vs\Common7\Tools\Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+          $archive = "$env:RUNNER_TEMP/SDL2-2.30.9.tar.gz"
+          Invoke-WebRequest https://github.com/libsdl-org/SDL/releases/download/release-2.30.9/SDL2-2.30.9.tar.gz -OutFile $archive
+          python -B tests/dme/run.py
+          python -B packages/dme/build_steam.py $archive "$env:RUNNER_TEMP/dme-build"
       - name: Test and build Windows x64
         run: |
           $PSNativeCommandUseErrorActionPreference = $true

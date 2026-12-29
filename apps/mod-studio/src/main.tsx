@@ -1,5 +1,9 @@
 import { tr, diagnostic, language, subscribeLanguage } from "./i18n";
+import { ImpactPanel, useImpacts } from "./ImpactPanel";
 import { LanguagePicker } from "./LanguagePicker";
+import { TrinketCodex } from "./TrinketCodex";
+import { MonsterCodex } from "./MonsterCodex";
+import { Engine } from "./Engine";
 import { Dropdown } from "./Dropdown";
 import type { SavePatch } from "./SaveEditor";
 import { ModMenu, type MenuTarget } from "./ModMenu";
@@ -8,6 +12,7 @@ import { createRoot } from "react-dom/client";
 import {
   Layers3,
   Gamepad2,
+  Cpu,
   FolderOpen,
   ShieldAlert,
   Settings,
@@ -39,6 +44,10 @@ import {
   Redo2,
   FolderPlus,
   Library,
+  BookOpen,
+  FlaskConical,
+  Skull,
+  Crown,
   Package,
   CheckCircle2,
   AlertTriangle,
@@ -89,6 +98,8 @@ import "./styles.css";
 import "./launcher.css";
 import "./language.css";
 
+const AlchemyCodex = React.lazy(() => import("./AlchemyCodex"));
+
 function Root() {
   React.useSyncExternalStore(subscribeLanguage, language);
   const [data, D] = useState<Scan>(),
@@ -121,6 +132,10 @@ function App({ data }: { data: Scan }) {
     [s, S] = useState(() => initial(data)),
     [page, P] = useState("战役大厅");
   const home = page === "战役大厅";
+  const enemies = page === "怪物图鉴" || page === "Boss 图鉴";
+  const alchemy = page === "炼金词条";
+  const standalone =
+    alchemy || page === "饰品图鉴" || enemies || page === "引擎扩展";
   const [scanError, setScanError] = useState("");
   const [q, Q] = useState(""),
     [tab, T] = useState("全部"),
@@ -137,8 +152,7 @@ function App({ data }: { data: Scan }) {
     [msg, Msg] = useState(""),
     [busy, Busy] = useState(false),
     [status, Status] = useState("已就绪"),
-    [limit, L] = useState(70),
-    [conf, Conf] = useState("全部");
+    [limit, L] = useState(70);
   const [menu, setMenu] = useState<MenuTarget>();
   const closeMenu = React.useCallback(() => setMenu(undefined), []);
   const input = useRef<HTMLInputElement>(null),
@@ -167,6 +181,7 @@ function App({ data }: { data: Scan }) {
     () => conflicts(d, current, s.dependencies),
     [d, current, s.dependencies, language()],
   );
+  const impact = useImpacts(ids, map, issues);
   const update = (patch: Partial<Config>) => {
     const next = { ...s, ...patch };
     S(next);
@@ -662,7 +677,8 @@ function App({ data }: { data: Scan }) {
       slot,
       ids: plan.ids,
       value: plan.name,
-      issueCount: warnings.length,
+      issueCount:
+        plan.ids === ids && impact.count !== null ? impact.count : undefined,
       removed: diff.removed,
     });
   };
@@ -689,8 +705,13 @@ function App({ data }: { data: Scan }) {
   const nav = [
     ["战役大厅", Castle, d.slots.filter((x) => x.estate).length],
     ["模组库", Library, d.items.length],
+    ["引擎扩展", Cpu, null],
+    ["饰品图鉴", BookOpen, null],
+    ["炼金词条", FlaskConical, null],
+    ["怪物图鉴", Skull, null],
+    ["Boss 图鉴", Crown, null],
     ["预设方案", Layers3, s.profiles.length],
-    ["冲突检查", ShieldAlert, issues.length],
+    ["冲突检查", ShieldAlert, impact.count],
   ] as const;
   const option = (id: string) => map.get(id)?.title || id;
   return (
@@ -711,10 +732,10 @@ function App({ data }: { data: Scan }) {
           >
             <Icon />
             {tr(name)}
-            <small>{num}</small>
+            {num !== null && <small>{num}</small>}
           </button>
         ))}
-        {home ? (
+        {home || standalone ? (
           <div className="groups" />
         ) : (
           <>
@@ -813,10 +834,10 @@ function App({ data }: { data: Scan }) {
           </div>
         </div>
       </nav>
-      <div className={home ? "wrapper home" : "wrapper"}>
+      <div className={home || standalone ? "wrapper home" : "wrapper"}>
         <div className="top flex">
           <h1>{tr(page)}</h1>
-          {!home && (
+          {!home && !standalone && (
             <>
               <div className="divider" />
               <div className="profilePicker">
@@ -841,8 +862,12 @@ function App({ data }: { data: Scan }) {
             </>
           )}
           <span className="push saved">
-            <CheckCircle2 size={14} />
-            {tr(status)}
+            {!standalone && <CheckCircle2 size={14} />}
+            {standalone
+              ? enemies || alchemy
+                ? tr("只读图鉴")
+                : ""
+              : tr(status)}
           </span>
           <button disabled={busy} onClick={reload}>
             <RefreshCw className={busy ? "spin" : ""} />
@@ -850,6 +875,16 @@ function App({ data }: { data: Scan }) {
           </button>
           <LanguagePicker />
         </div>
+        {page === "引擎扩展" && <Engine busy={busy} setBusy={Busy} />}
+        {page === "饰品图鉴" && <TrinketCodex data={d} />}
+        {alchemy && (
+          <React.Suspense
+            fallback={<div className="alc-empty">Random Trinkets …</div>}
+          >
+            <AlchemyCodex />
+          </React.Suspense>
+        )}
+        {enemies && <MonsterCodex data={d} boss={page === "Boss 图鉴"} />}
         {page === "模组库" && (
           <div className="library">
             <div className="main">
@@ -1440,66 +1475,25 @@ function App({ data }: { data: Scan }) {
           />
         )}
         {page === "冲突检查" && (
-          <section className="page">
-            <h2>{tr("冲突与依赖")}</h2>
-            <p>
-              {tr(
-                "检查当前方案的同路径文件、重复 ID、手动前置与可推断的饰品增益依赖。列表顺序从高到低，重叠也可能是有意覆盖。",
-              )}
-            </p>
-            <div className="flex wrap">
-              {["全部", "前置", "疑似前置", "重复", "覆盖"].map((t) => (
-                <button
-                  key={t}
-                  className={conf === t ? "activePanel" : ""}
-                  onClick={() => Conf(t)}
-                >
-                  {tr(t)}{" "}
-                  {issues.filter((x) => t === "全部" || x.type === t).length}
-                </button>
-              ))}
-            </div>
-            <div className="panel">
-              {!issues.length && (
-                <Empty>{tr("当前检查范围内未发现冲突")}</Empty>
-              )}
-              {issues
-                .filter((x) => conf === "全部" || x.type === conf)
-                .slice(0, limit)
-                .map((x, i) => (
-                  <div className="line" key={i}>
-                    <b className="yellow">{tr(x.type)}　</b>
-                    <span className="path">{x.label}</span>
-                    <div className="flex wrap">
-                      {x.ids.map((id) => (
-                        <button
-                          key={id}
-                          onClick={() => {
-                            reset();
-                            F(id);
-                            P("模组库");
-                          }}
-                        >
-                          {option(id)} ↗
-                        </button>
-                      ))}
-                      {x.need && map.has(x.need) && (
-                        <button
-                          className="primary"
-                          onClick={() => enable([x.need!], true)}
-                        >
-                          {tr("启用")} {option(x.need)}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              {issues.filter((x) => conf === "全部" || x.type === conf).length >
-                limit && (
-                <button onClick={() => L(limit + 80)}>{tr("查看更多")}</button>
-              )}
-            </div>
-          </section>
+          <ImpactPanel
+            data={impact}
+            ids={ids}
+            name={option}
+            mods={map}
+            visit={(id) => {
+              reset(false);
+              F(id);
+              P("模组库");
+            }}
+            enable={(id) => enable([id], true)}
+            apply={(ids) => {
+              edit({ ids });
+              notify(tr("已调整优先级，可撤销"));
+            }}
+            undo={undo}
+            back={!!back.current.length}
+            future={!!future.current.length}
+          />
         )}
         {page === "设置" && (
           <section className="page">
@@ -1567,7 +1561,7 @@ function App({ data }: { data: Scan }) {
             </p>
           </section>
         )}
-        {!home && (
+        {!home && !standalone && (
           <footer className="flex">
             <button
               className="slotButton"
@@ -1591,12 +1585,16 @@ function App({ data }: { data: Scan }) {
               className="flat"
               onClick={() => P(missing.length ? "预设方案" : "冲突检查")}
             >
-              {issues.length || missing.length ? (
+              {missing.length ||
+              impact.count !== 0 ||
+              impact.report?.skipped ? (
                 <>
                   <AlertTriangle className="yellow" />
                   {missing.length
                     ? missing.length + tr(" 项缺失")
-                    : issues.length + tr(" 项提示")}
+                    : impact.count
+                      ? impact.count + tr(" 项提示")
+                      : tr("冲突检查")}
                 </>
               ) : (
                 <>
@@ -1698,7 +1696,13 @@ function App({ data }: { data: Scan }) {
                 {tr("方案「")}
                 {modal.value}
                 {tr("」")} · {modal.ids?.length} {tr("个模组 ·")}{" "}
-                {modal.issueCount} {tr("条提示")}
+                {modal.issueCount === undefined ? (
+                  tr("冲突检查未完成")
+                ) : (
+                  <>
+                    {modal.issueCount} {tr("条提示")}
+                  </>
+                )}
               </p>
               {modal.slot.empty ? (
                 <p>

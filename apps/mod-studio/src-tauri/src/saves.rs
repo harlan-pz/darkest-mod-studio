@@ -121,25 +121,51 @@ pub fn read_dson(b: &[u8]) -> Option<Value> {
     Some(json!({"estate":estate?,"date":date,"mode":mode,"mods":mods,
         "inRaid":in_raid,"dungeon":dungeon,"elapsed":elapsed,"rules":campaign::inspect(b)}))
 }
-fn fingerprint(dir: &Path) -> Result<String, String> {
-    plain(dir)?;
-    let mut names: Vec<_> = fs::read_dir(dir)
-        .map_err(err)?
-        .map(|f| f.map(|f| f.file_name()))
-        .collect::<Result<_, _>>()
-        .map_err(err)?;
-    names.sort();
-    let mut hash = Sha256::new();
-    for name in names {
-        let p = dir.join(&name);
-        plain(&p)?;
-        let m = p.metadata().map_err(err)?;
-        if !m.is_file() || m.len() > 100_000_000 {
+// Game-created snapshots and persistent dungeon state live below the slot root.
+// Keep one traversal contract for hashing, copying and verified removal.
+struct SlotEntry {
+    name: PathBuf,
+    directory: bool,
+    len: u64,
+}
+fn contents(root: &Path) -> Result<Vec<SlotEntry>, String> {
+    plain(root)?;
+    let mut entries = Vec::new();
+    for item in walkdir::WalkDir::new(root).min_depth(1).sort_by_file_name() {
+        let item = item.map_err(err)?;
+        // Check junctions as well as symlinks before WalkDir descends.
+        plain(item.path())?;
+        let meta = item.metadata().map_err(err)?;
+        if !meta.is_dir() && (!meta.is_file() || meta.len() > 100_000_000) {
             return Err("槽位包含异常文件，停止操作".into());
         }
-        hash.update(name.as_encoded_bytes());
-        hash.update(m.len().to_le_bytes());
-        hash.update(fs::read(p).map_err(err)?);
+        entries.push(SlotEntry {
+            name: item.path().strip_prefix(root).map_err(err)?.to_owned(),
+            directory: meta.is_dir(),
+            len: meta.len(),
+        });
+    }
+    Ok(entries)
+}
+fn fingerprint(dir: &Path) -> Result<String, String> {
+    let entries = contents(dir)?;
+    let nested = entries.iter().any(|e| e.directory);
+    let mut hash = Sha256::new();
+    // Preserve the on-disk manifest digest for existing flat backups.
+    if nested {
+        hash.update(b"\0DMS-tree-v1");
+    }
+    for entry in entries {
+        let name = entry.name.as_os_str().as_encoded_bytes();
+        if nested {
+            hash.update([u8::from(entry.directory)]);
+            hash.update((name.len() as u64).to_le_bytes());
+        }
+        hash.update(name);
+        if !entry.directory {
+            hash.update(entry.len.to_le_bytes());
+            hash.update(fs::read(dir.join(entry.name)).map_err(err)?);
+        }
     }
     Ok(format!("{:x}", hash.finalize()))
 }
@@ -199,16 +225,14 @@ pub fn list(loc: &Locations) -> Vec<Value> {
     }
     all
 }
-fn clone_dir(src: &Path, dst: &Path) -> Result<(), String> {
-    plain(src)?;
-    fs::create_dir(dst).map_err(err)?;
-    for f in fs::read_dir(src).map_err(err)? {
-        let f = f.map_err(err)?;
-        plain(&f.path())?;
-        if !f.file_type().map_err(err)?.is_file() {
-            return Err("槽内包含目录，无法复制".into());
+fn copy_contents(src: &Path, dst: &Path) -> Result<(), String> {
+    for entry in contents(src)? {
+        let target = dst.join(&entry.name);
+        if entry.directory {
+            fs::create_dir(target).map_err(err)?;
+        } else {
+            fs::copy(src.join(entry.name), target).map_err(err)?;
         }
-        fs::copy(f.path(), dst.join(f.file_name())).map_err(err)?;
     }
     Ok(())
 }
@@ -230,7 +254,8 @@ pub fn backup(loc: &Locations, i: usize, token: &str) -> Result<u64, String> {
     fs::create_dir_all(&base).map_err(err)?;
     let dst = base.join(key.to_string());
     fs::create_dir(&dst).map_err(err)?;
-    clone_dir(&src, &dst.join("data"))?;
+    fs::create_dir(dst.join("data")).map_err(err)?;
+    copy_contents(&src, &dst.join("data"))?;
     if fingerprint(&dst.join("data"))? != token || fingerprint(&src)? != token {
         return Err("复制过程中存档发生变化".into());
     }
@@ -248,11 +273,7 @@ pub fn remove_campaign(loc: &Locations, i: usize, token: &str) -> Result<(), Str
     }
     let data = copy.join("data");
     verify(&data, token)?;
-    let files = fs::read_dir(&data)
-        .map_err(err)?
-        .map(|f| f.map(|v| v.file_name()))
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(err)?;
+    let files = contents(&data)?;
     let staged = loc.steam.join(format!(".studio-remove-{i}-{key}"));
     idle()?;
     verify(&path, token)?;
@@ -264,9 +285,15 @@ pub fn remove_campaign(loc: &Locations, i: usize, token: &str) -> Result<(), Str
         return Err(e);
     }
     // Only unlink files already included in the verified backup.
-    for name in files {
-        fs::remove_file(staged.join(name))
-            .map_err(|e| format!("已备份并移出槽位，清理临时文件失败，请重新扫描：{e}"))?;
+    for entry in files.into_iter().rev() {
+        let target = staged.join(entry.name);
+        plain(&target)?;
+        if entry.directory {
+            fs::remove_dir(target)
+        } else {
+            fs::remove_file(target)
+        }
+        .map_err(|e| format!("已备份并移出槽位，清理临时文件失败，请重新扫描：{e}"))?;
     }
     fs::remove_dir(staged).map_err(err)
 }
@@ -296,14 +323,21 @@ pub fn replace_slot(
     fs::create_dir_all(parent).map_err(err)?;
     let stage = parent.join(format!(".studio-stage-{i}-{}", now()));
     let old = parent.join(format!(".studio-previous-{i}-{}", now()));
+    // Cleanup must never operate on a pre-existing directory.
+    fs::create_dir(&stage).map_err(err)?;
     let res = (|| {
-        clone_dir(src, &stage)?;
+        copy_contents(src, &stage)?;
         verify(&stage, digest)?;
         prepare(&stage)?;
         verify(&path, token)?;
         let existed = path.exists();
         if existed {
             fs::rename(&path, &old).map_err(err)?;
+            if let Err(e) = verify(&old, token) {
+                fs::rename(&old, &path)
+                    .map_err(|_| format!("存档发生变化，原档保留在 {}", old.display()))?;
+                return Err(e);
+            }
         }
         if let Err(e) = fs::rename(&stage, &path) {
             if existed {
@@ -398,6 +432,27 @@ mod tests {
         }
     }
     #[test]
+    fn nested_snapshot_is_not_a_campaign_or_free_space() {
+        let root =
+            std::env::temp_dir().join(format!("dms-snapshot-{}-{}", std::process::id(), now()));
+        let nested = root.join("backup/previous");
+        fs::create_dir_all(&nested).unwrap();
+        fs::write(nested.join("persist.game.json"), example()).unwrap();
+        assert!(!free(&root).unwrap());
+        assert!(describe(&root).is_err());
+        fs::write(root.join("persist.game.json"), example()).unwrap();
+        let token = fingerprint(&root).unwrap();
+        fs::create_dir(nested.join("empty")).unwrap();
+        assert!(verify(&root, &token).is_err());
+        // Windows hosts without developer mode may lack symlink privileges.
+        let link = nested.join("link");
+        if std::os::windows::fs::symlink_dir(&root, &link).is_ok() {
+            assert!(fingerprint(&root).is_err());
+            fs::remove_dir(&link).unwrap();
+        }
+        fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
     fn remove_only_verified_steam_slot_then_restore() {
         let h = std::env::temp_dir().join(format!("dms-remove-{}-{}", std::process::id(), now()));
         let loc = Locations {
@@ -420,6 +475,23 @@ mod tests {
         assert!(remove_campaign(&loc, 2, "empty").is_err());
         fs::write(target.join("persist.estate.json"), "more").unwrap();
         assert!(remove_campaign(&loc, 0, &token).is_err());
+        for folder in [
+            "backup",
+            "plot_crimson_court_1/进度",
+            "plot_crimson_court_2",
+        ] {
+            fs::create_dir_all(target.join(folder)).unwrap();
+        }
+        fs::write(
+            target.join("backup/persist.game.json"),
+            b"not the main save",
+        )
+        .unwrap();
+        let raid = "plot_crimson_court_1/进度/persist.raid.json";
+        fs::write(target.join(raid), b"raid 1").unwrap();
+        let stale = fingerprint(&target).unwrap();
+        fs::write(target.join(raid), b"raid 2").unwrap();
+        assert!(remove_campaign(&loc, 0, &stale).is_err());
         let current = fingerprint(&target).unwrap();
         fs::write(&loc.home, b"block backup").unwrap();
         assert!(remove_campaign(&loc, 0, &current).is_err());
@@ -430,6 +502,18 @@ mod tests {
         assert_eq!(fingerprint(&slot(&loc, 1).unwrap()).unwrap(), token);
         let key = list(&loc)[0]["backups"][0]["key"].as_u64().unwrap();
         restore(&loc, 0, "empty", key).unwrap();
+        assert_eq!(fingerprint(&target).unwrap(), current);
+        assert!(target.join("plot_crimson_court_2").is_dir());
+        assert_eq!(fs::read(target.join(raid)).unwrap(), b"raid 2");
+        fs::write(
+            archive(&loc, 0)
+                .join(key.to_string())
+                .join("data")
+                .join(raid),
+            b"broken",
+        )
+        .unwrap();
+        assert!(restore(&loc, 0, &current, key).is_err());
         assert_eq!(fingerprint(&target).unwrap(), current);
         fs::remove_dir_all(h).unwrap();
     }
@@ -448,6 +532,11 @@ mod tests {
         fs::create_dir_all(&p).unwrap();
         fs::write(p.join("persist.game.json"), example()).unwrap();
         let t = fingerprint(&p).unwrap();
+        let mut legacy = Sha256::new();
+        legacy.update(b"persist.game.json");
+        legacy.update((example().len() as u64).to_le_bytes());
+        legacy.update(example());
+        assert_eq!(t, format!("{:x}", legacy.finalize()));
         let k = backup(&l, 0, &t).unwrap();
         fs::write(p.join("other"), b"new").unwrap();
         assert!(restore(&l, 0, &t, k).is_err());

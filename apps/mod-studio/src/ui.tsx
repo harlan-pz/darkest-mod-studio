@@ -228,6 +228,7 @@ export function Details({
             <div className="tags">
               {[
                 ...new Set([
+                  ...(m.requiresDme ? [tr("需要 DME")] : []),
                   ...m.cats.map(tr),
                   ...m.tags.filter((t) => !/^\d+$/.test(t)),
                 ]),

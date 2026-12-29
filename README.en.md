@@ -12,6 +12,12 @@ An unofficial desktop launcher for the Steam edition of **Darkest Dungeon I**. S
 
 > Screenshots show the launcher with fictional campaigns, sample mods and illustrative icons. Install the game, DLC and mods separately.
 
+## Changes in 0.1.1
+
+Campaigns can contain automatic backups and Crimson Court progress folders. Inspect mod conflicts by feature, preview static skins, and compare proposed load orders. Browse monster, trinket and alchemy reference tabs independently of the game extension.
+
+In-game alchemy requires [Random Trinkets 1.0.2](mods/RandomTrinkets/) and [DME 1.0.1](packages/dme/). DME backs up and replaces the original SDL2.dll on Steam Windows x64 build 27064903. Back up your campaign and keep the mod enabled after rolling items. Some new content is in Simplified Chinese.
+
 ## Start your first campaign
 
 1. On Windows x64, sign in to Steam and install Darkest Dungeon I. Let Workshop downloads finish. Launch the game once through Steam, exit and let Steam Cloud sync.
@@ -44,6 +50,8 @@ An existing campaign without a linked preset keeps its recorded mods and load or
 **Exit the game, wait for Steam Cloud to sync and keep a separate copy of important saves before editing.** Removing content mods can make a campaign unplayable. Test major load order changes in an empty slot first. Open the launcher data folder from **Settings**. Backups and exports live in `backups` and `exports` under `%LOCALAPPDATA%\DarkestModStudio`.
 
 ## Build from source
+
+To include the engine, first follow the [DME build steps](packages/dme/README.md#构建) in an x64 MSVC developer shell and set DMS_REQUIRE_DME=1 before building the launcher.
 
 Use Windows x64 with Node.js 22, pnpm 11.19.0, stable Rust for MSVC, Visual Studio C++ Build Tools, the Windows SDK and WebView2. Run these commands from the repository root.
 

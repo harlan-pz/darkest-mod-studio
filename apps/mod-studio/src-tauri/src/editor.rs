@@ -3,7 +3,10 @@ use serde::Deserialize;
 use std::collections::BTreeMap;
 mod display;
 mod dson;
+pub(crate) mod impact;
+pub(crate) mod monsters;
 mod quirks;
+pub(crate) mod trinkets;
 fn key_id(key: &str) -> u32 {
     key.bytes()
         .fold(0u32, |n, b| n.wrapping_mul(53).wrapping_add(b as u32))
@@ -370,8 +373,11 @@ mod tests {
     use super::*;
     #[test]
     fn wallet_and_hero_json() {
-        let src =
-            json!({"version":34,"data":{"wallet":{"0":{"type":"gold","amount":41}},"keep":true}});
+        let src = json!({"version":34,"data":{
+            "wallet":{"0":{"type":"gold","amount":41}},
+            "trinkets":{"items":{"0":{"id":"focus_ring","added_buffs":[-12,34,56]}}},
+            "keep":true
+        }});
         let (_, written) = wallet(
             src.to_string().as_bytes(),
             &BTreeMap::from([("0".into(), 789)]),
@@ -380,6 +386,7 @@ mod tests {
         let result: Value = serde_json::from_slice(&written).unwrap();
         assert_eq!(result["data"]["wallet"]["0"]["amount"], 789);
         assert_eq!(result["data"]["keep"], true);
+        assert_eq!(result["data"]["trinkets"], src["data"]["trinkets"]);
         let mut h = json!({"actor":{"name_id":"hero_name_reynauld","current_hp":33},"heroClass":"crusader","resolveXp":0,"stress":10,"weapon_rank":0,"armour_rank":0,"quirks":{}});
         let edits =
             serde_json::from_value(json!({"name":"新名","virtue":"focused","stress":17})).unwrap();
@@ -391,6 +398,10 @@ mod tests {
     }
     #[test]
     fn refuse_unsafe_changes() {
+        assert!(serde_json::from_value::<Changes>(json!({
+            "wallet":{"0":10}, "trinkets":{"=focus_ring":0}
+        }))
+        .is_err());
         let before =
             json!({"wallet":{"0":{}},"heroes":{"1":{"virtue":"","affliction":"paranoid"}}});
         for bad in [
@@ -432,10 +443,20 @@ mod tests {
         for name in [ESTATE, ROSTER, "persist.game.json"] {
             fs::copy(Path::new(&src).join(name), dir.join(name)).unwrap();
         }
+        fs::create_dir_all(dir.join("backup/autosave")).unwrap();
+        fs::create_dir_all(dir.join("plot_crimson_court_1")).unwrap();
+        fs::create_dir_all(dir.join("plot_crimson_court_2")).unwrap();
+        let snapshot = dir.join("backup/autosave/persist.game.json");
+        fs::write(&snapshot, b"older save").unwrap();
+        let progress = dir.join("plot_crimson_court_1/persist.map.json");
+        fs::write(&progress, b"courtyard").unwrap();
         let meta = saves::describe(&dir).unwrap();
         let token = meta["token"].as_str().unwrap();
         let view = inspect(&loc, 0, token, &Catalog::new(), false).unwrap();
+        assert!(view.get("inventory").is_none());
+        assert!(view.get("trinketRules").is_none());
         assert_eq!(view["wallet"]["0"]["type"], "gold");
+        let original_estate = fs::read(dir.join(ESTATE)).unwrap();
         let edits=serde_json::from_value(json!({"wallet":{"0":6743,"2":23},"heroes":{
             "1":{"name":"初始骑士","virtue":"powerful","xp":6,"stress":42,"hp":30,"armor":1,"weapon":1,
              "quirks":{"warrior_of_light":true,"god_fearing":false,"tough":true,"evasive":false}},
@@ -443,7 +464,22 @@ mod tests {
         let slots = apply(&loc, 0, token, &edits, &Catalog::new()).unwrap();
         let next = slots[0]["token"].as_str().unwrap();
         let changed = inspect(&loc, 0, next, &Catalog::new(), false).unwrap();
+        assert_eq!(fs::read(snapshot).unwrap(), b"older save");
+        assert_eq!(fs::read(progress).unwrap(), b"courtyard");
+        assert!(dir.join("plot_crimson_court_2").is_dir());
         assert_eq!(changed["wallet"]["0"]["amount"], 6743);
+        if original_estate.starts_with(&[1, 177]) {
+            // Restoring just the edited wallet values must reproduce the entire
+            // binary estate, including any trinkets and their custom effects.
+            let undo = ["0", "2"].map(|id| {
+                (
+                    id.to_owned(),
+                    view["wallet"][id]["amount"].as_u64().unwrap() as u32,
+                )
+            });
+            let (_, restored) = wallet(&fs::read(dir.join(ESTATE)).unwrap(), &undo.into()).unwrap();
+            assert_eq!(restored, original_estate);
+        }
         assert_eq!(changed["heroes"]["2"]["name"], "B");
         assert_eq!(changed["heroes"]["1"]["virtue"], "powerful");
         assert_eq!(changed["heroes"]["1"]["stress"].as_f64(), Some(42.0));

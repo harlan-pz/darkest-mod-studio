@@ -127,6 +127,7 @@ svg {
 .app {
   height: 100dvh;
   display: grid;
+  grid-template-rows: minmax(0, 1fr);
   grid-template-columns: clamp(178px, 15vw, 222px) minmax(0, 1fr);
   background:
     radial-gradient(ellipse 66% 44% at 86% 0, #29252666, transparent), #15161b;
@@ -206,6 +207,8 @@ button.flat {
 }
 nav {
   display: flex;
+  min-height: 0;
+  overflow-y: auto;
   flex-direction: column;
   padding: 0 14px 15px;
   background: linear-gradient(160deg, #221d1c55, transparent 27%), #111216;

@@ -1,6 +1,6 @@
 [package]
 name="darkest-mod-studio"
-version="0.1.0"
+version="0.1.1"
 description="Darkest Mod Studio"
 edition="2021"
 
@@ -11,6 +11,7 @@ custom-protocol= ["tauri/custom-protocol"]
 tauri-build= { version = "2", features = [] }
 
 [dependencies]
+hero-workshop = { path = "../../../packages/hero-workshop/native" }
 tauri= { version = "2", features = [] }
 serde= {version="1",features= ["derive"] }
 serde_json="1"
