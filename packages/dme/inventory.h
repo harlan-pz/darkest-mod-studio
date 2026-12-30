@@ -4,7 +4,6 @@ enum {
     town_owner = 0x118e138,
     estate_offset = 0xe50,
     storage_offset = 0x38,
-    storage_vtable = 0xe83ef0,
     storage_slots = 9999,
     save_estate = 0x567990
 };
@@ -133,10 +132,17 @@ static int l_items(lua_State *L) {
                          region((void *)roster.start, bytes, 0)
                      ? (int)bytes / 8
                      : 0;
-    for (int inv = 0; inv < 2 + heroes; inv++) {
+    Rewards rewards = {0};
+    if (m->event == TIP)
+        rewards = quest_rewards(raid, model);
+    for (int inv = 0; inv < 2 + heroes + rewards.n; inv++) {
         Byte *items = inv ? loot : pack;
         int n = inv ? 99 : pack_slots;
-        if (inv >= 2) {
+        if (inv >= 2 + heroes) {
+            Reward row = rewards.rows[inv - 2 - heroes];
+            items = row.items;
+            n = row.count;
+        } else if (inv >= 2) {
             Byte *hero = ((Byte **)roster.start)[inv - 2];
             if (!region(hero, 0x12e8, 0))
                 continue;
@@ -149,6 +155,12 @@ static int l_items(lua_State *L) {
             if (!snapshot(items, i, &x) || (id && strcmp(id, x.id)))
                 continue;
             push_item(L, &x);
+            /* At victory the raid is already gone. The results UI presents
+               the paid-out items before the town inventory panel opens. */
+            if (m->event == TIP && (inv == 1 || inv >= 2 + heroes || (!inv && store && !opened))) {
+                lua_pushboolean(L, 1);
+                lua_setfield(L, -2, "preview");
+            }
             lua_rawseti(L, -2, ++index);
         }
     }

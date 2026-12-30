@@ -20,7 +20,8 @@
 
 | 事件 | 权限 | 输入与返回 |
 | --- | --- | --- |
-| loot.generated | loot | 收到单件饰品 ID，返回 nil 放行，或返回 1 至 32 个已定义的非零 Buff 哈希。第一个返回有效数组的模组生效。仅处理战利品区未分配效果数组的物品，可能包括读档时未领取的掉落 |
+| loot.generated | loot | 收到单件饰品 ID，返回 nil 放行，或返回 1 至 32 个已定义的非零 Buff 哈希。第一个返回有效数组的模组生效。处理战利品区没有附加效果的物品，包括读档时未领取的掉落。1.0.4 支持开箱时复用的空效果数组 |
+| quest.reward | loot 和 inventory.write | DME 1.0.4 增加，先检查 `DME.quest_rewards`。输入与返回同 loot.generated。处理城镇任务列表和当前远征的任务奖励，已有附加效果的饰品跳过。回调中的 DME.random 使用按整批奖励和位置派生的独立随机流 |
 | trinket.acquired | loot 和 inventory.write | DME 1.0.2 增加，先检查 `DME.acquisitions`。输入与返回同 loot.generated，限新增到标准饰品箱或探险背包的单件白板，已有附加效果不触发。庄园写入后调用原生保存 |
 | tooltip | tooltip | 收到原生行字符串数组和 Alt 布尔值。返回 nil 放行或 1 至 32 行新字符串，每行最多 383 字节。第一个替换结果生效。原始行长达到 240 字节则跳过 |
 | trinket_inventory | ui | 收到输入表并重绘。只在庄园原版饰品栏完全展开且游戏有焦点时工作 |
@@ -32,11 +33,13 @@
 
 DME 1.0.1 增加可选的 `catalog` 权限，保持 API 1。声明后可在初始化时调用一次 `local entries, stats = DME.trinkets()`。先判断函数是否存在以兼容旧引擎。entries 以 ID 为键，值包含原始 id、rarity、limit、price、set_id、hero_class_requirements、buffs 等已定义字段，以及可选的 schinese 和 english 标题。stats 以被引用的 Buff ID 为键，提供 stat_type 和 stat_sub_type。UI 的 icon 查询优先使用挂载目录，随后查原版和 DLC。
 
+从 1.0.4 起，可以调用 `local entries, stats, labels = DME.trinkets(ids)`，传入最多 512 个原版饰品 ID 的数组。第三个返回值按 ID 提供原版的 schinese 和 english 标题，缺失字段留空。查询仍占用同一次初始化额度。
+
 按挂载顺序读取顶层本地项目和同库 Steam 项目的标准 trinkets/*.entries.trinkets.json、shared/buffs/*.buffs.json、localization 下的中英文 loc2 / loc。还读取游戏 shared/buffs 中的引用项。脚本不能传入路径。相同 ID 首个定义优先。只读投影不包含运行时脚本和最终计算效果，无法区分多个提供相同定义的插件。单文件最多 4 MiB、合计最多 64 MiB、2048 个文件和 2048 个物品 ID，仍受 Lua VM 配额限制。未解析到的数据留空。
 
 ### 库存与交易
 
-`DME.items([id])` 只能在面板或提示框回调中调用。返回有 1 至 32 个附加 Buff 的单件饰品数组。元素为 `{pos=1,id="...",buffs={...}}`。面板只读庄园库存。提示框还可读取英雄装备、远征背包和掉落，pos 只在对应容器内有效。快照是副本。为节约时间建议仅在需要时查询。
+`DME.items([id])` 只能在面板或提示框回调中调用。返回有 1 至 32 个附加 Buff 的单件饰品数组。元素为 `{pos=1,id="...",buffs={...}}`。面板只读庄园库存。提示框还可读取英雄装备、远征背包、掉落和任务奖励，pos 只在对应容器内有效。1.0.4 对掉落、任务奖励及庄园饰品栏关闭时的库存快照标记 `preview=true`，用于在胜利结算等界面展开详情。该标记不能用于判断是否已发放。快照是副本。为节约时间建议仅在需要时查询。
 
 请求 ui 和 inventory.write 后，在真实控件点击时调用 `DME.prepare(base, material, resultBuffs)`。传入不同位置的两个原始快照和新 Buff 数组。引擎核对来源与数量，新数组只允许使用两者现有 Buff。展示明确的消耗预览，让玩家二次点击，再调用 `DME.commit()`。原生层复核物品和缓冲区容量，写回基底，消耗一件材料并调用原版保存。两次调用都返回布尔值。仅允许一个待确认交易，关闭时失效，主动取消用 `DME.cancel()`。commit 返回 true 表示已提交保存请求。模组负责游戏规则。不要把提交成功当作磁盘写入完成的保证。
 

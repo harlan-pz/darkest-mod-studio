@@ -412,10 +412,15 @@ static void cat_scan(lua_State *L, const wchar_t *dir, const wchar_t *sub, const
 static int l_catalog(lua_State *L) {
     if (self(L)->event != INIT || !granted(self(L), "catalog") || self(L)->catalog_used++)
         return luaL_error(L, "catalog only once during setup");
-    lua_settop(L, 0);
+    /* Optional built-in ids for localized tooltip lookup. Keep them out
+       of the mod catalogue and never accept a path from a script. */
+    int titles = lua_istable(L, 1);
+    lua_settop(L, titles);
     luaL_checkstack(L, 128, "catalog");
     for (int i = 0; i < 4; i++)
         lua_newtable(L);
+    if (titles)
+        lua_rotate(L, 1, -1);
     int count = 0;
     cat_left = 64 * 1024 * 1024;
     cat_files = CAT_FILES;
@@ -432,10 +437,30 @@ static int l_catalog(lua_State *L) {
             cat_scan(L, mounts[i], L"shared\\buffs", L"*.buffs.json", &count, 1);
         cat_scan(L, root, L"shared\\buffs", L"*.buffs.json", &count, 1);
     }
+    if (titles) {
+        lua_newtable(L);
+        size_t n = lua_rawlen(L, 5);
+        if (n > 512)
+            return luaL_error(L, "too many title ids");
+        for (size_t i = 1; i <= n; i++) {
+            lua_rawgeti(L, 5, i);
+            const char *id = string_arg(L, -1, 63);
+            char key[112];
+            sprintf_s(key, sizeof key, "str_inventory_title_trinket%s", id);
+            lua_newtable(L);
+            lua_pushvalue(L, -1);
+            lua_rawseti(L, CAT_LABELS, dme_id(key));
+            lua_rawset(L, 6);
+        }
+        cat_scan(L, root, L"localization", L"english.loc2", &count, 4);
+        cat_scan(L, root, L"localization", L"schinese.loc2", &count, 2);
+    }
     lua_pushvalue(L, CAT_ROWS);
     lua_pushvalue(L, CAT_STATS);
+    if (titles)
+        lua_pushvalue(L, 6);
     char msg[100];
     sprintf_s(msg, sizeof msg, "catalog: %d mounted roots, %d trinkets", mount_count, count);
     report(self(L), msg);
-    return 2;
+    return titles ? 3 : 2;
 }

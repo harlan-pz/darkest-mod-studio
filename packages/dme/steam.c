@@ -14,6 +14,7 @@ enum {
     raid_slot = 0x118e2c8,
     loot_result = 0x5240,
     raid_pack = 0x218,
+    storage_vtable = 0xe83ef0,
     system_items = 8,
     item_size = 0x5a8,
     item_id = 0x48,
@@ -107,6 +108,9 @@ static Byte *inventory(const Byte *system, int count) {
     Byte *p = inventory_slots(system, &n);
     return p && n == count ? p : NULL;
 }
+enum { FROM_LOOT, FROM_INVENTORY, FROM_QUEST };
+static int blank_trinket(Byte *item);
+#include "rewards.h"
 
 #ifndef DME_TEST
 #define DME_CATALOG
@@ -206,7 +210,7 @@ static void refresh(Span mods) {
         }
     }
 }
-static int blank_trinket(Byte *item, int acquired) {
+static int blank_trinket(Byte *item) {
     int quantity;
     Span empty;
     memcpy(&quantity, item, sizeof quantity);
@@ -216,27 +220,35 @@ static int blank_trinket(Byte *item, int acquired) {
     memcpy(&empty, item + item_buffs, sizeof empty);
     if (!empty.start)
         return !empty.end && !empty.limit;
-    /* A sold item may leave allocated but empty storage in its slot. */
-    return acquired && empty.start == empty.end && empty.limit > empty.start &&
+    /* A sold item or a previous drop may leave capacity in an empty vector. */
+    return empty.start == empty.end && empty.limit > empty.start &&
            empty.limit - empty.start <= 256 && !(empty.start % 4) &&
            !((empty.limit - empty.start) % 4) && region((void *)empty.start, empty.limit - empty.start, 1);
 }
-static int apply_drop(Byte *item, int acquired) {
-    if (!blank_trinket(item, acquired))
+static int roll_item(Byte *item, int source, uint64_t seed) {
+    if (!blank_trinket(item))
         return 0;
     uint32_t effects[32];
     size_t n = 0;
 #ifndef DME_TEST
     for (int i = 0; i < n_scripts; i++) {
         Drop d = {(const char *)item + item_id};
-        if (emit(scripts + i, acquired ? ACQUIRED : LOOT, generate, &d) && d.n) {
+        Script *script = scripts + i;
+        int event = source == FROM_QUEST ? QUEST_REWARD : source == FROM_INVENTORY ? ACQUIRED : LOOT;
+        uint64_t prior = script->seed;
+        if (seed)
+            script->seed = seed ^ dme_id(script->id);
+        int emitted = emit(script, event, generate, &d);
+        if (seed)
+            script->seed = prior;
+        if (emitted && d.n) {
             n = d.n;
             memcpy(effects, d.words, n * sizeof *effects);
             break;
         }
     }
 #endif
-    if (!n && !acquired) {
+    if (!n && source == FROM_LOOT) {
         for (unsigned i = 0; i < rule_count; i++) {
             Rule *r = rules + i;
             if (strcmp(r->id, "*") && strcmp(r->id, (const char *)item + item_id))
@@ -268,6 +280,9 @@ static int apply_drop(Byte *item, int acquired) {
     memcpy(item + item_buffs, &result, sizeof result);
     return 1;
 }
+static int apply_drop(Byte *item, int acquired) {
+    return roll_item(item, acquired ? FROM_INVENTORY : FROM_LOOT, 0);
+}
 static void visit_loot(Byte *raid) {
     int slots;
     if (!region(raid, loot_result + 0x40, 0) || !inventory_slots(raid + raid_pack, &slots))
@@ -296,6 +311,10 @@ void dme_lab_frame(void) {
     current_raid = raid;
     if (rule_count || subscribed(LOOT))
         visit_loot(raid);
+    if (subscribed(QUEST_REWARD)) {
+        Rewards rewards = quest_rewards(raid, *(Byte **)(client + town_owner));
+        roll_rewards(rewards, roll_item);
+    }
     observe_acquisitions(raid);
     ui_frame(raid);
     battle_frame(raid);

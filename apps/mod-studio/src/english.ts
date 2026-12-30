@@ -130,8 +130,8 @@ export const english: Readonly<Record<string, string>> = {
     "Unrecognized campaign file. Only full backup, clearing and recovery are available.",
   仅本次使用: "This launch only",
   不改变绑定: "Keep binding",
-  "当前版本可继续使用。要核对实际挂载列表，请先卸载旧版，再安装内置新版。":
-    "Your current version still works. To verify mounted mods, uninstall the old engine and install the bundled version.",
+  "当前版本可继续使用。要预览宝箱和任务奖励的词条，请卸载旧版，安装内置新版，并更新随机饰品模组。":
+    "Your current version still works. To preview chest and quest affixes, uninstall the old engine, install the bundled version and update Random Trinkets.",
   "目录嵌套，游戏无法识别": "Nested folder not recognized by the game",
   "本地标题重复，请修改其中一个标题":
     "Duplicate local titles. Rename one in project.xml.",

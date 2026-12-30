@@ -46,8 +46,8 @@ local function event(t)
     end
 end
 function M.cost(p) return p[1].tier+p[2].tier+p[3].tier end
-function M.roll(id)
-    local t=M.find(id)
+function M.roll(id, observed)
+    local t=M.find(id, observed)
     if not t then return end
     local roll,cap=rng(1000),6
     while roll>=t.cap[cap] do roll=roll-t.cap[cap]; cap=cap+1 end

@@ -1,6 +1,6 @@
 # Code signing policy
 
-Darkest Mod Studio v0.1.0, v0.1.1, v0.1.6 and v0.1.7 are unsigned. We are seeking admission to the free signing program. This policy describes the release process once approved. A GitHub tag or a checksum alone does not certify a Windows publisher.
+Darkest Mod Studio v0.1.0, v0.1.1, v0.1.6, v0.1.7 and v0.1.8 are unsigned. We are seeking admission to the free signing program. This policy describes the release process once approved. A GitHub tag or a checksum alone does not certify a Windows publisher.
 
 **Attribution for future approved builds**
 Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
@@ -25,4 +25,4 @@ Uninstall Darkest Mod Studio from Windows Settings → Apps → Installed apps. 
 
 ## 中文说明
 
-v0.1.0、v0.1.1、v0.1.6 和 v0.1.7 均未签名。项目正在申请 SignPath Foundation 免费签名，获批后每次签名都由维护者人工审核。仅签署本仓库构建的启动器和安装包。启动器在本机处理存档和模组，不含遥测，不会向项目或签名服务上传存档。点击设置页的 GitHub 或使用说明会在浏览器中打开对应的 GitHub 页面。Steam 云同步、工坊页面和 WebView2 下载由相应服务提供。可从 Windows 已安装的应用中卸载启动器。
+v0.1.0、v0.1.1、v0.1.6、v0.1.7 和 v0.1.8 均未签名。项目正在申请 SignPath Foundation 免费签名，获批后每次签名都由维护者人工审核。仅签署本仓库构建的启动器和安装包。启动器在本机处理存档和模组，不含遥测，不会向项目或签名服务上传存档。点击设置页的 GitHub 或使用说明会在浏览器中打开对应的 GitHub 页面。Steam 云同步、工坊页面和 WebView2 下载由相应服务提供。可从 Windows 已安装的应用中卸载启动器。

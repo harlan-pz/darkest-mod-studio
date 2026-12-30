@@ -22,9 +22,9 @@ end
 local function load(s,keep)
     s.items={}
     for _,v in ipairs(DME.items()) do
-        v.item=rules.find(v.id)
-        v.piece=v.item and rules.decode(v.buffs)
-        if v.piece then
+        v.piece=rules.decode(v.buffs)
+        v.item=v.piece and rules.find(v.id,true)
+        if v.piece and v.item then
             s.items[#s.items+1]=v
             if keep==v.pos then s[1],s.choose=v,2 end
         end

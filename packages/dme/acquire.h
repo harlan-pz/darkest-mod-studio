@@ -19,7 +19,7 @@ static int compare_blank(const void *a, const void *b) {
 static void collect_blank(Stock *s, Byte *cells, int n, int equipment) {
     for (int i = 0; i < n; i++) {
         Byte *item = cells + i * item_size;
-        if (!blank_trinket(item, 1))
+        if (!blank_trinket(item))
             continue;
         Blank *b = &s->rows[s->n++];
         memcpy(b->id, item + item_id, sizeof b->id);
@@ -81,7 +81,7 @@ static int reconcile(Stock *previous, Stock *now, Byte *cells, Grant grant) {
             }
             Byte *item = cells + b->slot * item_size;
             extra--;
-            if (blank_trinket(item, 1) && !strcmp((char *)item + item_id, id) && grant(item, 1)) {
+            if (blank_trinket(item) && !strcmp((char *)item + item_id, id) && grant(item, 1)) {
                 b->slot = granted_slot;
                 changes++;
             }

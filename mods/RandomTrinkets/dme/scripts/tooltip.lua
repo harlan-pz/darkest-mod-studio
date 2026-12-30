@@ -52,7 +52,7 @@ local function alternatives(lines,choices,alt)
 end
 return function(lines,alt)
     local ids=data.titles[lines[1]] or data.titles[rules.clean(lines[1])]
-    if not ids or #lines<4 or #lines>25 then return end
+    if not ids or #lines<3 or #lines>25 then return end
     local seen,choices,n={},{},nil
     for _,id in ipairs(ids) do
         for _,item in ipairs(DME.items(id)) do
@@ -61,16 +61,18 @@ return function(lines,alt)
             if last then
                 local key=table.concat(item.buffs,",")
                 if not seen[key] then
-                    seen[key]=true
+                    seen[key]=piece
                     choices[#choices+1]=piece
                     n=last
                 end
+                if item.preview then seen[key].preview=true end
             end
         end
     end
     if #choices>1 then return alternatives(lines,choices,alt) end
     local p=choices[1]
     if not p then return end
+    alt=alt or p.preview
     local result={table.unpack(lines,1,n)}
     local cursor=n
     for i,r in ipairs(p) do

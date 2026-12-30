@@ -45,11 +45,20 @@ local callbacks,actions={},{}
 function DME.on(name,fn) assert(not callbacks[name]);callbacks[name]=fn end
 function DME.watch() end
 function DME.cancel() end
-DME.api,DME.ui=1,{}
+DME.api,DME.ui,DME.acquisitions,DME.quest_rewards=1,{},1,1
 for _,method in ipairs({"effect","heal","stress","purge"}) do
     DME[method]=function(...) actions[#actions+1]=table.concat({method,...},":") end
 end
 dofile("main.lua")
+for _,event in ipairs({"loot.generated","trinket.acquired","quest.reward"}) do
+    for _,id in ipairs({"focus_ring","unlisted_mod_reward"}) do
+        for i=1,30 do
+            local p=assert(rules.decode(callbacks[event](id)))
+            assert(#p==3 and rules.cost(p)<=p.cap)
+        end
+    end
+end
+print("PASS three decoded affixes for loot and acquisitions, including unlisted mod rewards")
 local function ring(id,pos,p)
     return {id=id,pos=pos,item=rules.data.items[id],buffs=rules.encode(p),piece=p}
 end
@@ -69,6 +78,9 @@ local tip=callbacks.tooltip
 local lines={a.item.name,"+10精准","+2闪避","+20%伤害","+1精准"}
 assert(tip(lines,false)[2]:find("+11精准",1,true))
 assert(tip(lines,true)[2]=="+10精准")
+a.preview=true
+assert(table.concat(tip(lines,false))==table.concat(tip(lines,true)))
+a.preview=nil
 function DME.items() return {a,a} end
 assert(tip(lines,false)[2]:find("+11精准",1,true))
 assert(tip(lines,true)[6]=="潜力 7/8")

@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <project>
-  <ItemDescriptionShort>随机饰品词条 · 需要 DME 1.0.1</ItemDescriptionShort>
+  <ItemDescriptionShort>随机饰品词条 · 需要 DME 1.0.4</ItemDescriptionShort>
   <Title>Random Trinkets</Title>
   <Language>schinese</Language>
-  <UpdateDetails>1.0.2 支持已挂载 Mod 的饰品、同名词条提示与炼金转移。</UpdateDetails>
+  <UpdateDetails>1.0.4 在宝箱、战利品和任务奖励中预览三条附魔，领取时保留已生成的词条及潜力。</UpdateDetails>
   <Visibility>private</Visibility>
   <UploadMode>dont_submit</UploadMode>
   <VersionMajor>1</VersionMajor>
@@ -13,5 +13,5 @@
     <Tags>Trinkets</Tags>
     <Tags>Gameplay Tweaks</Tags>
   </Tags>
-  <ItemDescription>需 DME 1.0.1。三词条与潜力，含六种战斗功能。简体中文，Alt 展开。在庄园饰品栏切换到炼金工坊，选择两件饰品和词条，二次确认后消耗整件材料。请先备份，已生成词条的战役需保留本 Mod。</ItemDescription>
+  <ItemDescription>需 DME 1.0.4。三词条与潜力，含六种战斗功能。简体中文，Alt 展开。在庄园饰品栏切换到炼金工坊，选择两件饰品和词条，二次确认后消耗整件材料。请先备份，已生成词条的战役需保留本 Mod。</ItemDescription>
 </project>

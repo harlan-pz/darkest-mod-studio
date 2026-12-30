@@ -17,7 +17,13 @@ local function alias(id,s)
     data.titles[s]=a
 end
 if DME.trinkets then
-    metadata,stats=DME.trinkets()
+    local ids,labels={}
+    for id in pairs(data.items) do ids[#ids+1]=id end
+    metadata,stats,labels=DME.trinkets(ids)
+    for id,names in pairs(labels or {}) do
+        alias(id,clean(names.english))
+        alias(id,clean(names.schinese))
+    end
     for id,h in DME.read("classes.tsv"):gmatch("([^\t\r\n]+)\t([^\r\n]+)") do classes[id]=h end
     for kind,key,value in DME.read("gates.tsv"):gmatch("(%w+)\t([^\t]+)\t([^\r\n]+)") do
         if kind=="gate" then gates[key]=value
@@ -107,10 +113,18 @@ local function infer(d,heroes)
     end
     return table.concat(pool)
 end
-function M.find(id)
+function M.find(id, observed)
     if data.items[id] then return data.items[id] end
     local d=metadata[id]
-    if not d or d.rarity=="kickstarter" then return end
+    -- A native single trinket can come from a script without a catalog entry.
+    -- Use a neutral pool for such items. Never synthesize definitions from search text.
+    if not d or d.rarity=="kickstarter" then
+        if not observed or type(id)~="string" or #id<1 or #id>63 then return end
+        d=d or {}
+        alias(id,id)
+        alias(id,"str_inventory_title_trinket"..id)
+        alias(id,"[str_inventory_title_trinket"..id.."]")
+    end
     local hero={}
     if type(d.hero_class_requirements)=="table" then
         for _,h in ipairs(d.hero_class_requirements) do if type(h)=="string" and h~="" then hero[h]=true end end

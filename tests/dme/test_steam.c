@@ -23,7 +23,7 @@ static void set_inventory(Byte *system,Byte *items,unsigned n) {
 static uint32_t assigned[12][4];
 static int grant(Byte *p, int acquired) {
     static int count;
-    assert(acquired && blank_trinket(p,1) && count < 12);
+    assert(acquired && blank_trinket(p) && count < 12);
     uint32_t *ids = assigned[count++];
     Span s = {(uintptr_t)ids, (uintptr_t)(ids + 4), (uintptr_t)(ids + 4)};
     memcpy(p + item_buffs, &s, sizeof s);
@@ -96,16 +96,56 @@ static void test_pool(const wchar_t *path) {
     uint32_t out[MAX_GROUPS];
     assert(!roll_drop(&impossible,&rng,out));
 }
+static int previews;
+static uint64_t seeds[4];
+static int preview(Byte *p, int source, uint64_t seed) {
+    assert(source == FROM_QUEST && previews < 4 && seed);
+    seeds[previews++] = seed;
+    return grant(p, 1);
+}
+static void reward_test(void) {
+    Byte town[town_quests+sizeof(Span)]={0}, raid[raid_quest+8]={0}, quest[quest_size]={0};
+    Byte slots[3][item_size]={0}, pack[item_size]={0};
+    client = (Byte *)GetModuleHandleW(NULL);
+    Byte *sys = quest + completion_items;
+    *(const Byte **)sys = client + storage_vtable;
+    set_inventory(sys, slots[0], 3);
+    init_item(slots[0],"gold","",5000);
+    for(int i=1;i<3;i++) init_item(slots[i],"trinket","focus_ring",1);
+    Span list = {(uintptr_t)quest,(uintptr_t)(quest+quest_size),(uintptr_t)(quest+quest_size)};
+    memcpy(town+town_quests,&list,sizeof list);
+    roll_rewards(quest_rewards(NULL,town),preview);
+    assert(!previews); /* correct layout, wrong inventory type */
+    *(uint32_t *)(sys+inventory_config) = dme_id("quest_rewards");
+    roll_rewards(quest_rewards(NULL,town),preview);
+    assert(previews==2 && seeds[0]!=seeds[1]);
+    set_inventory(raid+raid_pack,pack,1);
+    *(Byte**)(raid+raid_quest)=quest;
+    roll_rewards(quest_rewards(raid,town),preview);
+    assert(previews==2);
+    for(int i=1;i<3;i++) memset(slots[i]+item_buffs,0,sizeof(Span));
+    roll_rewards(quest_rewards(NULL,town),preview);
+    assert(previews==4 && seeds[0]==seeds[2] && seeds[1]==seeds[3]);
+    assert(quest_rewards(raid,NULL).rows[0].items==slots[0]);
+    list.end--;
+    memcpy(town+town_quests,&list,sizeof list);
+    assert(!quest_rewards(NULL,town).n);
+    puts("PASS quest previews, reload, duplicates, invalid board, paid rewards never reroll");
+}
 int wmain(int argc, wchar_t **argv) {
     wchar_t ini[MAX_PATH];
     DWORD n=GetFullPathNameW(argc>1?argv[1]:L"tests/dme/test_v1.ini",MAX_PATH,ini,NULL);
     assert(n && n<MAX_PATH);
     acquisitions();
+    reward_test();
     rng=17;
     test_pool(ini);
     Byte raid[loot_result+0x40]={0};
     Byte pack[16][item_size]={0}, loot[99][item_size]={0};
     init_item(loot[0],"trinket","focus_ring",1);
+    uint32_t *reused=malloc(12);
+    Span cleared={(uintptr_t)reused,(uintptr_t)reused,(uintptr_t)(reused+3)};
+    memcpy(loot[0]+item_buffs,&cleared,sizeof cleared);
     init_item(loot[1],"trinket","focus_ring",1);
     init_item(loot[2],"trinket","speed_stone",1);
     init_item(loot[3],"trinket","speed_stone",2);
@@ -118,13 +158,14 @@ int wmain(int argc, wchar_t **argv) {
     set_inventory(raid+raid_pack,pack[0],16);
     set_inventory(raid+loot_result,loot[0],98);
     visit_loot(raid);
-    assert(!effects(loot[0]).start);
+    assert(effects(loot[0]).start==effects(loot[0]).end);
     set_inventory(raid+loot_result,loot[0],99);
     visit_loot(raid);
-    assert(!effects(loot[0]).start);
+    assert(effects(loot[0]).start==effects(loot[0]).end);
     rule_count=1;
     visit_loot(raid);
     assert(effects(loot[0]).start!=effects(loot[1]).start);
+    assert(effects(loot[0]).start==(uintptr_t)reused);
     uint64_t state=rng;
     visit_loot(raid);
     assert(state==rng);

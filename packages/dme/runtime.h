@@ -18,10 +18,12 @@ enum {
     PANEL,
     CLOSE_PANEL,
     ACQUIRED,
+    QUEST_REWARD,
     EVENTS
 };
 static const char *events[EVENTS] = {"init",       "loot.generated",    "tooltip",    "combat.frame",
-                                     "combat.end", "trinket_inventory", "panel.close", "trinket.acquired"};
+                                     "combat.end", "trinket_inventory", "panel.close", "trinket.acquired",
+                                     "quest.reward"};
 typedef struct Script Script;
 typedef void (*Handler)(Script *, void *);
 struct Script {
@@ -210,11 +212,12 @@ static int l_on(lua_State *L) {
         return luaL_error(L, "register at setup");
     for (int i = 1; i < EVENTS; i++)
         if (!strcmp(events[i], name)) {
-            const char *perm = (i == LOOT || i == ACQUIRED)     ? "loot"
+            int writes = i == ACQUIRED || i == QUEST_REWARD;
+            const char *perm = (i == LOOT || writes)            ? "loot"
                                : i == TIP                       ? "tooltip"
                                : i == COMBAT || i == END_BATTLE ? "combat"
                                                                 : "ui";
-            if (!granted(m, perm) || (i == ACQUIRED && !granted(m, "inventory.write")) || m->subs[i])
+            if (!granted(m, perm) || (writes && !granted(m, "inventory.write")) || m->subs[i])
                 return luaL_error(L, "denied or duplicate event %s", name);
             luaL_checktype(L, 2, LUA_TFUNCTION);
             lua_pushvalue(L, 2);
@@ -252,6 +255,7 @@ static void boot(Script *m, void *unused) {
     lua_newtable(L);
     set_num(L, "api", 1);
     set_num(L, "acquisitions", 1);
+    set_num(L, "quest_rewards", 1);
     set_str(L, "id", m->id);
     api(L, "on", l_on);
     api(L, "read", l_read);
