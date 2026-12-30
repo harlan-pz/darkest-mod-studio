@@ -83,7 +83,9 @@ type Props = {
   name: (id: string) => string;
   visit: (id: string) => void;
   enable: (id: string) => void;
-  apply: (ids: string[]) => void;
+  focus?: string[];
+  smart: () => void;
+  apply: (ids: string[], remember?: { id: string; others: string[] }) => void;
   undo: (redo?: boolean) => void;
   back: boolean;
   future: boolean;
@@ -112,7 +114,14 @@ export function ImpactPanel(props: Props) {
   } = props;
   const [filter, select] = useState<Kind | "all">("all");
   const [query, search] = useState("");
-  const [selected, pick] = useState("");
+  const [selected, pick] = useState(
+    groups.find(
+      (g) =>
+        g.kind !== "same" &&
+        props.focus?.length &&
+        props.focus.every((id) => g.ids.includes(id)),
+    )?.key ?? "",
+  );
   const q = query.toLowerCase().trim();
   const tabs = labels();
   const result = groups.filter(
@@ -137,6 +146,12 @@ export function ImpactPanel(props: Props) {
           .includes(q)),
   );
   const active = result.find((g) => g.key === selected) || result[0];
+  const severity = (kind: Kind) =>
+    kind === "required"
+      ? t("阻止启动", "Blocked")
+      : kind === "same" || kind === "appearance"
+        ? t("正常覆盖", "Override")
+        : t("请注意", "Review");
   const hidden = groups
     .filter((g) => g.kind === "same")
     .reduce((sum, g) => sum + g.files.length, 0);
@@ -162,8 +177,11 @@ export function ImpactPanel(props: Props) {
             </small>
           </button>
         ))}
+        <button className="push smartButton" onClick={props.smart}>
+          {t("智能排序", "Smart sort")}
+        </button>
         <button
-          className="icon push"
+          className="icon"
           title={tr("撤销")}
           disabled={!props.back}
           onClick={() => props.undo()}
@@ -223,6 +241,9 @@ export function ImpactPanel(props: Props) {
                   <span>
                     <b>{g.title}</b>
                     <small>
+                      <em className={"severity " + g.kind}>
+                        {severity(g.kind)}
+                      </em>
                       {g.issues.length ? tr(g.hint) : name(g.ids[0])} ·{" "}
                       {g.ids.length} {t("项", "mods")}
                     </small>
@@ -597,6 +618,11 @@ function Comparison({
               <div className="flex wrap">
                 <button className="primary" onClick={() => apply(order)}>
                   {t("应用到方案", "Apply to profile")}
+                </button>
+                <button
+                  onClick={() => apply(order, { id: selected, others: other })}
+                >
+                  {t("应用并记住", "Apply & remember")}
                 </button>
                 <button onClick={() => set(g.ids[0])}>
                   {t("取消模拟", "Cancel preview")}

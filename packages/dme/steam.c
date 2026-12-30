@@ -3,6 +3,7 @@
 #include <windows.h>
 #include <wincrypt.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "drops.h"
@@ -90,13 +91,21 @@ static int prepare(void) {
     rng = (uint64_t)ticks.QuadPart ^ (GetTickCount64() << 17);
     return 1;
 }
-static Byte *inventory(const Byte *system, size_t count) {
+enum { max_pack = 128 };
+static Byte *inventory_slots(const Byte *system, int *count) {
     Span s;
     memcpy(&s, system + system_items, sizeof s);
-    if (!s.start || s.start >= s.end || s.end > s.limit || s.end - s.start != item_size * count ||
-        s.limit - s.start > item_size * 128 || !region((void *)s.start, item_size * count, 1))
+    size_t bytes = s.end - s.start;
+    if (!s.start || s.start >= s.end || s.end > s.limit || bytes % item_size ||
+        s.limit - s.start > item_size * max_pack || !region((void *)s.start, bytes, 1))
         return NULL;
+    *count = (int)(bytes / item_size);
     return (Byte *)s.start;
+}
+static Byte *inventory(const Byte *system, int count) {
+    int n;
+    Byte *p = inventory_slots(system, &n);
+    return p && n == count ? p : NULL;
 }
 
 #ifndef DME_TEST
@@ -122,6 +131,28 @@ static int mount_dir(const wchar_t *dir, const char *title) {
     rule_count++;
     return 1;
 }
+#ifndef DME_TEST
+// Only a Studio launch supplies a report path. Never expose the path to mod scripts.
+static void report_mounts(const Mod *mods, size_t count) {
+    wchar_t file[2048], stage[2064];
+    DWORD len = GetEnvironmentVariableW(L"DMS_MOUNT_REPORT", file, _countof(file));
+    if (!len || len >= _countof(file))
+        return;
+    swprintf_s(stage, _countof(stage), L"%ls.tmp", file);
+    FILE *out = _wfopen(stage, L"wbx");
+    if (!out)
+        return;
+    int ok = fprintf(out, "%lu\t%zu\n", GetCurrentProcessId(), count) > 0;
+    for (size_t i = 0; ok && i < count; i++) {
+        const Mod *m = mods + i;
+        ok = memchr(m->source, 0, sizeof m->source) && memchr(m->name, 0, sizeof m->name) &&
+             !strpbrk(m->source, "\t\r\n") && !strpbrk(m->name, "\t\r\n") &&
+             fprintf(out, "%s\t%s\n", m->source, m->name) > 0;
+    }
+    if (fclose(out) || !ok || !MoveFileExW(stage, file, MOVEFILE_REPLACE_EXISTING))
+        DeleteFileW(stage);
+}
+#endif
 static void refresh(Span mods) {
     static Mod current[1024];
     static size_t bytes;
@@ -138,9 +169,13 @@ static void refresh(Span mods) {
 #endif
     bytes = length;
     rule_count = 0;
+    if (length)
+        memcpy(current, (void *)mods.start, length);
+#ifndef DME_TEST
+    report_mounts(current, length / sizeof(Mod));
+#endif
     if (!length)
         return;
-    memcpy(current, (void *)mods.start, length);
 #ifndef DME_TEST
     cat_discover(current, length / sizeof(Mod));
 #endif
@@ -171,7 +206,7 @@ static void refresh(Span mods) {
         }
     }
 }
-static int apply_drop(Byte *item) {
+static int blank_trinket(Byte *item, int acquired) {
     int quantity;
     Span empty;
     memcpy(&quantity, item, sizeof quantity);
@@ -179,23 +214,29 @@ static int apply_drop(Byte *item) {
         !memchr(item + item_id, 0, 64))
         return 0;
     memcpy(&empty, item + item_buffs, sizeof empty);
-    if (empty.start || empty.end || empty.limit)
+    if (!empty.start)
+        return !empty.end && !empty.limit;
+    /* A sold item may leave allocated but empty storage in its slot. */
+    return acquired && empty.start == empty.end && empty.limit > empty.start &&
+           empty.limit - empty.start <= 256 && !(empty.start % 4) &&
+           !((empty.limit - empty.start) % 4) && region((void *)empty.start, empty.limit - empty.start, 1);
+}
+static int apply_drop(Byte *item, int acquired) {
+    if (!blank_trinket(item, acquired))
         return 0;
-    /* Only initialize a completely empty native vector. The tested release
-       runtime shares the UCRT small allocation heap. Item owns the result. */
     uint32_t effects[32];
     size_t n = 0;
 #ifndef DME_TEST
     for (int i = 0; i < n_scripts; i++) {
         Drop d = {(const char *)item + item_id};
-        if (emit(scripts + i, LOOT, generate, &d) && d.n) {
+        if (emit(scripts + i, acquired ? ACQUIRED : LOOT, generate, &d) && d.n) {
             n = d.n;
             memcpy(effects, d.words, n * sizeof *effects);
             break;
         }
     }
 #endif
-    if (!n) {
+    if (!n && !acquired) {
         for (unsigned i = 0; i < rule_count; i++) {
             Rule *r = rules + i;
             if (strcmp(r->id, "*") && strcmp(r->id, (const char *)item + item_id))
@@ -207,23 +248,39 @@ static int apply_drop(Byte *item) {
     }
     if (!n)
         return 0;
-    uint32_t *ids = malloc(n * sizeof *ids);
-    if (!ids)
-        return 0;
-    memcpy(ids, effects, n * sizeof *ids);
-    Span result = {(uintptr_t)ids, (uintptr_t)(ids + n), (uintptr_t)(ids + n)};
+    Span result;
+    memcpy(&result, item + item_buffs, sizeof result);
+    size_t bytes = n * sizeof *effects;
+    if (!result.start || bytes > result.limit - result.start) {
+        /* Same UCRT small allocation heap as the release game. */
+        if (result.start && !HeapValidate(GetProcessHeap(), 0, (const void *)result.start))
+            return 0;
+        void *ids = malloc(bytes);
+        if (!ids)
+            return 0;
+        if (result.start)
+            free((void *)result.start);
+        result.start = (uintptr_t)ids;
+        result.limit = result.start + bytes;
+    }
+    memcpy((void *)result.start, effects, bytes);
+    result.end = result.start + bytes;
     memcpy(item + item_buffs, &result, sizeof result);
     return 1;
 }
 static void visit_loot(Byte *raid) {
-    if (!region(raid, loot_result + 0x40, 0) || !inventory(raid + raid_pack, 16))
+    int slots;
+    if (!region(raid, loot_result + 0x40, 0) || !inventory_slots(raid + raid_pack, &slots))
         return;
     Byte *items = inventory(raid + loot_result, 99);
     if (!items)
         return;
     for (unsigned i = 0; i < 99; i++)
-        apply_drop(items + i * item_size);
+        apply_drop(items + i * item_size, 0);
 }
+#ifndef DME_TEST
+#include "acquire.h"
+#endif
 void dme_lab_frame(void) {
     static int initialized;
     if (!initialized)
@@ -239,6 +296,7 @@ void dme_lab_frame(void) {
     current_raid = raid;
     if (rule_count || subscribed(LOOT))
         visit_loot(raid);
+    observe_acquisitions(raid);
     ui_frame(raid);
     battle_frame(raid);
     panel_frame(raid);

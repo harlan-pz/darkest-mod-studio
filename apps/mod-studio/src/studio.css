@@ -1,0 +1,531 @@
+/* Navigation and library tools */
+nav header {
+  min-height: 68px;
+  height: clamp(70px, 9vh, 94px);
+}
+nav .navTitle {
+  margin: 14px 12px 8px;
+  letter-spacing: 1px;
+  color: #a5a5ae;
+}
+nav .navSpace {
+  flex: 1;
+  min-height: 12px;
+}
+nav > button {
+  min-height: clamp(35px, 4.65vh, 44px);
+  margin-bottom: 2px;
+}
+nav .gameBadge {
+  margin-top: 10px;
+}
+.groupButton[aria-expanded="true"],
+.groupShelf .navOn,
+.subTabs button[aria-pressed="true"],
+.coverList button[aria-pressed="true"],
+button.bookmark[aria-pressed="true"] {
+  color: var(--gold);
+  background: var(--soft);
+  border-color: color-mix(in srgb, var(--gold) 50%, transparent);
+}
+.groupShelf {
+  margin-bottom: 10px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.groupShelf .navTitle {
+  margin: 0;
+  padding: 4px 10px;
+  border: none;
+  color: var(--muted);
+}
+.groupShelf .groups {
+  max-height: clamp(88px, 19vh, 230px);
+}
+.groupShelf .group {
+  display: flex;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  padding: 0 8px;
+}
+.groupShelf .group > button {
+  flex: 1;
+  min-width: 0;
+  min-height: 34px;
+}
+.groupShelf .group small {
+  margin-left: auto;
+}
+.groupShelf .groupTools button {
+  width: 32px;
+  height: 32px;
+}
+.linkedNote {
+  display: block;
+  overflow: hidden;
+  flex: none;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--gold);
+  margin: 0 0 10px;
+}
+.profileInfo {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  min-width: 0;
+  margin: 12px 0;
+}
+.profileInfo small {
+  display: block;
+  line-height: 1.8;
+}
+.profileInfo p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.profileInfo .profileCover,
+.coverList button.thumb {
+  width: 60px;
+  height: 60px;
+  flex: none;
+  padding: 0;
+}
+.coverList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-height: 32vh;
+  overflow-y: auto;
+  margin-top: 12px;
+}
+.coverList button[aria-pressed="true"] {
+  outline: 2px solid var(--gold);
+  outline-offset: -2px;
+}
+textarea {
+  width: 100%;
+  min-height: 90px;
+  padding: 10px 12px;
+  font: inherit;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  resize: vertical;
+  background: #15161b;
+}
+.impact .severity {
+  font-size: 11px;
+  font-style: normal;
+  margin-right: 9px;
+}
+.impact .severity.feature,
+.impact .severity.review {
+  color: #efba7e;
+}
+.impact .severity.appearance,
+.impact .severity.same {
+  color: #b5b6bf;
+}
+.impact .appearance,
+.impact .same {
+  color: #b5b6bf;
+}
+.impact .feature {
+  color: #efba7e;
+}
+/* The campaign summary follows the same order as the launch review. */
+.campaignView .campaignTabs {
+  gap: clamp(12px, 1.6vw, 26px);
+}
+.campaignTabs button {
+  white-space: nowrap;
+}
+.overviewLine,
+.modLink {
+  display: flex;
+  width: 100%;
+  gap: 12px;
+  align-items: center;
+  justify-content: flex-start;
+  text-align: left;
+  min-height: 44px;
+  background: none;
+  padding: 8px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  font-size: 14px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.overviewLine svg,
+.modLink svg {
+  color: var(--muted);
+  width: 15px;
+}
+.overviewLine svg:first-child {
+  color: var(--gold);
+  width: 17px;
+}
+.overviewLine b {
+  margin-left: auto;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 500;
+  color: #dedee6;
+}
+.overviewLine span {
+  white-space: nowrap;
+  flex: none;
+}
+.overview > small {
+  display: inline-block;
+  margin: 6px 14px 4px 4px;
+  overflow-wrap: anywhere;
+}
+.statusLine,
+.checking {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--green);
+  font-size: 13px;
+  padding: 9px 0;
+}
+.statusLine svg,
+.checking svg {
+  width: 16px;
+  height: 16px;
+}
+.statusLine.caution {
+  color: var(--gold);
+}
+.contextNote {
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 12px;
+  overflow-wrap: anywhere;
+}
+.scopeBox {
+  display: flex;
+  gap: 10px 20px;
+  flex-wrap: wrap;
+  margin: 14px 0;
+  padding: 12px 15px;
+  background: var(--soft);
+  border-radius: 8px;
+}
+.scopeBox label {
+  display: flex;
+  font-size: 13px;
+  gap: 6px;
+  align-items: center;
+  cursor: pointer;
+}
+.scopeBox input[type="radio"] {
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--gold);
+}
+.scopeBox small {
+  flex-basis: 100%;
+  line-height: 1.6;
+}
+.subTabs {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  padding: 8px 0 12px;
+}
+.subTabs button,
+.dlcActions button {
+  font-size: 12px;
+  padding: 0 9px;
+  min-height: 30px;
+}
+.dlcActions {
+  margin-bottom: 10px;
+}
+.modLink small {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+.modLink svg {
+  margin-left: auto;
+}
+.providers,
+.journal details {
+  margin-top: 16px;
+}
+summary {
+  cursor: pointer;
+  color: var(--gold);
+  padding: 10px 0;
+}
+.providers > div {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  padding: 9px 0;
+  font-size: 13px;
+}
+.dangerRow {
+  margin-top: 24px;
+  padding: 14px 0;
+  border-top: 1px solid #a75b5059;
+  color: #e59d93;
+}
+.dangerRow button.removeCampaign {
+  position: static;
+  border-color: #a75b5066;
+}
+button.discard {
+  color: #efb8ad;
+}
+.checking {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 102px;
+  z-index: 60;
+  border: 1px solid var(--line);
+  padding: 14px 20px;
+  background: #25272e;
+  color: var(--gold);
+  border-radius: 10px;
+  box-shadow: 0 8px 30px #0005;
+}
+.rulesEditor h3 {
+  margin: 16px 0 4px;
+}
+.launchBar > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+.launchBar > span svg {
+  flex: none;
+}
+.launchBar button {
+  flex: none;
+}
+.launchBar {
+  gap: 10px;
+}
+.campaignView.fresh .launchBar span {
+  font-size: 12px;
+}
+.campaignView .campaignTabs .resetOpening {
+  margin-left: auto;
+}
+.launchChecks .locate {
+  font-size: 12px;
+  color: var(--gold);
+  margin-top: 0;
+  white-space: normal;
+  text-align: left;
+}
+/* History and reference search */
+.journal {
+  display: grid;
+  grid-template-columns: clamp(245px, 25vw, 370px) minmax(0, 1fr);
+  min-height: 0;
+}
+.journalList,
+.journalBody {
+  overflow: auto;
+  padding: clamp(16px, 2vw, 32px);
+}
+.journalList {
+  background: #15161a;
+  border-right: 1px solid var(--line);
+}
+.journalList h3 {
+  margin-bottom: 14px;
+}
+.journalList button {
+  display: grid;
+  justify-content: stretch;
+  gap: 7px;
+  text-align: left;
+  width: 100%;
+  padding: 14px 12px;
+  margin-bottom: 8px;
+  background: transparent;
+  border-color: var(--line);
+}
+.journalList button[aria-pressed="true"] {
+  color: var(--gold);
+  background: var(--soft);
+  border-color: var(--gold);
+}
+.journalList button > * {
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.journalList button span {
+  font-size: 12px;
+}
+.journalBody {
+  overflow-wrap: anywhere;
+}
+.journalBody h3 {
+  margin-top: 20px;
+  margin-bottom: 12px;
+}
+.journalBody .launchChecks {
+  max-height: none;
+}
+.journalBody p {
+  margin-top: 14px;
+}
+.atlasSearch {
+  width: min(550px, 72vw);
+}
+.atlasSearch .search {
+  display: flex;
+  width: 100%;
+  align-items: center;
+}
+.hitList {
+  height: min(46vh, 440px);
+  overflow: auto;
+}
+.hitList .modLink b {
+  flex: 1;
+  font-weight: 500;
+}
+.hitList .modLink small {
+  max-width: 31%;
+  white-space: normal;
+}
+button.bookmark {
+  vertical-align: middle;
+  margin-left: 8px;
+}
+.alc-heading h2 {
+  display: flex;
+  align-items: center;
+}
+@media (max-height: 760px) {
+  nav .navTitle {
+    margin: 9px 10px 5px;
+  }
+  nav .gameBadge {
+    margin-top: 4px;
+    padding-block: 12px;
+  }
+  .app nav > button {
+    height: 33px;
+    min-height: 33px;
+    flex: none;
+  }
+  nav .navSpace {
+    min-height: 5px;
+  }
+  nav header {
+    min-height: 62px;
+    height: 62px;
+  }
+  .overviewLine {
+    min-height: 36px;
+    padding-block: 6px;
+    font-size: 13px;
+  }
+  .campaignView:not(.fresh) {
+    grid-template-rows: 148px 42px minmax(0, 1fr) 68px;
+  }
+  .campaignView .campaignContent {
+    padding-block: 10px;
+  }
+  .statusLine {
+    padding: 4px 0;
+  }
+}
+@media (max-width: 1180px) {
+  .groupButton span {
+    display: none;
+  }
+  .campaignView .campaignTabs button {
+    font-size: 13px;
+  }
+  html:lang(en) .campaignView .campaignTabs {
+    gap: 10px;
+  }
+  html:lang(en) .campaignView .campaignTabs button {
+    font-size: 12px;
+  }
+  .launchBar button.launch {
+    min-width: 135px;
+  }
+  .app .top .saved {
+    font-size: 12px;
+  }
+}
+@media (max-width: 1040px) {
+  .top .divider,
+  .top .saved svg {
+    display: none;
+  }
+  .app .top .saved {
+    font-size: 0;
+  }
+  .app .top .saved:not(:empty) {
+    max-width: 0;
+  }
+  .app .top .profilePicker .dropdown {
+    max-width: 140px;
+  }
+}
+
+.manualCheck {
+  display: flex !important;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+}
+.manualCheck svg {
+  width: 14px;
+  height: 14px;
+  color: var(--green);
+}
+.estateStats span {
+  white-space: nowrap;
+}
+.campaignView .campaignTabs {
+  overflow-x: auto;
+}
+.estateHeading {
+  max-width: 100%;
+}
+@media (max-width: 1180px), (max-height: 760px) {
+  .estateStats {
+    gap: 6px 14px;
+  }
+  .estateStats span {
+    font-size: 12px;
+  }
+  .estateArt:has(.estateHeading > small + div) .estateHeading h2 {
+    font-size: 28px;
+  }
+  .estateArt:has(.estateHeading > small + div) .estateHeading small {
+    font-size: 11px;
+  }
+}
+@media (max-height: 700px) {
+  .campaignView:not(.fresh) .estateArt {
+    padding-bottom: 12px;
+  }
+  .estateArt:has(.estateHeading > small + div) .estateStats {
+    margin-block: 2px;
+  }
+}

@@ -48,6 +48,15 @@ int main(void){
     assert(emit(&scripts[0],LOOT,inspect,&result)&&result==12);
     unmount();
     assert(n_scripts==0);
+    const char *acquired="assert(DME.acquisitions==1);DME.on('trinket.acquired',function(id) return 73 end)";
+    init_mod("denied","loot",acquired);
+    assert(!mount_script(root,"Sample"));
+    init_mod("denied","inventory.write",acquired);
+    assert(!mount_script(root,"Sample"));
+    init_mod("optin","inventory.write loot",acquired);
+    assert(mount_script(root,"Sample"));
+    assert(!subscribed(LOOT) && emit(&scripts[0],ACQUIRED,inspect,&result) && result==73);
+    unmount();
     DeleteFileW(L"main.lua");DeleteFileW(L"manifest.json");DeleteFileW(L"dme.log");
     assert(SetCurrentDirectoryW(tmp)&&RemoveDirectoryW(root));
     puts("PASS manifest, registration, isolation, unavailable libraries, paths, memory, timeout, unload");

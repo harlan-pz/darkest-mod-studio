@@ -1,3 +1,5 @@
+import { t } from "./impact";
+import { Pin } from "lucide-react";
 import { tr } from "./i18n";
 import React, { useLayoutEffect, useRef, useState } from "react";
 import {
@@ -25,6 +27,9 @@ export type MenuTarget = {
 
 type Props = {
   target: MenuTarget;
+  locked: string[];
+  lock: (id: string) => void;
+  sort: (id: string) => void;
   favorites: string[];
   active: ReadonlySet<string>;
   groups: Group[];
@@ -38,6 +43,9 @@ type Props = {
 
 export function ModMenu({
   target,
+  locked,
+  lock,
+  sort,
   favorites,
   active,
   groups,
@@ -221,6 +229,21 @@ export function ModMenu({
         {tr("移动到指定位置")}
       </button>
       <hr />
+      {!many && !!enabled && (
+        <>
+          <button role="menuitem" onClick={() => lock(ids[0])}>
+            <Pin />
+            {locked.includes(ids[0])
+              ? t("解除排序锁定", "Unpin position")
+              : t("智能排序时锁定", "Pin during smart sort")}
+          </button>
+          <button role="menuitem" onClick={() => sort(ids[0])}>
+            <ListOrdered />
+            {t("指定上下关系", "Priority rules")}
+          </button>
+          <hr />
+        </>
+      )}
       {added < ids.length && (
         <button role="menuitem" onClick={() => favorite(ids, true)}>
           <Star />

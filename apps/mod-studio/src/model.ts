@@ -2,6 +2,8 @@ import { tr } from "./i18n";
 import type { Rules } from "./rules";
 export type Launch = { name: string; source: string };
 export type Mod = {
+  startingFiles?: string[];
+  nested?: boolean;
   requiresDme?: boolean;
   id: string;
   title: string;
@@ -16,6 +18,7 @@ export type Mod = {
   version: string;
   size: number;
   fileCount: number;
+  revision?: string;
   imageCount: number;
   symbols: string[];
   refs: string[];
@@ -27,17 +30,30 @@ export type Profile = {
   name: string;
   ids: string[];
   libraryOrder?: string[];
+  locked?: string[];
+  before?: [string, string][];
+  // Display metadata for portable IDs, including pending Workshop downloads.
+  sources?: Record<
+    string,
+    { title: string; version: string; guid?: string; workshop?: string }
+  >;
   groups: Group[];
   missing: string[];
+  note?: string;
+  cover?: string;
+  updated?: number;
   original?: any;
 };
 export type Backup = {
+  kind?: "manual" | "automatic" | "protected";
+  recovery?: "opening" | "unknown";
   key: number;
   estate: string;
   mods: Launch[];
   date: string;
 };
 export type Slot = {
+  recovery?: "opening" | "unknown";
   rules?: Rules | null;
   index: number;
   steam: boolean;
@@ -47,6 +63,7 @@ export type Slot = {
   mode?: string;
   inRaid?: boolean | null;
   dungeon?: string | null;
+  weeks?: number | null;
   elapsed?: number | null;
   estate?: string;
   mods: Launch[];
@@ -63,9 +80,14 @@ export type Settings = {
   slot: string;
   dependencies: Record<string, string[]>;
   bindings: Record<string, string>;
+  autoBackups?: number;
+  communityRules?: [string, string][];
+  useCommunity?: boolean;
+  useSuggestions?: boolean;
   aliases?: Record<string, string>;
 };
 export type Scan = {
+  upgradeBackup?: string;
   environment?: {
     client: boolean;
     running: boolean;
@@ -75,6 +97,7 @@ export type Scan = {
   installedDlc?: string[];
   dlcIcons?: Record<string, string>;
   baseBuffs?: string[];
+  subscribed?: string[] | null;
   items: Mod[];
   slots: Slot[];
   collisions: Record<string, string[]>;
@@ -143,6 +166,7 @@ export function forgetCampaign(settings: Settings, id: string) {
 }
 export function campaignName(s: Slot, settings: Settings, account: number) {
   if (s.empty) return tr("新建战役");
+  if (s.recovery) return s.estate || tr("待恢复存档");
   return settings.aliases?.[slotId(s, account)] || s.estate || tr("存档不可读");
 }
 export const slotName = (s: Slot, settings: Settings, account: number) =>
@@ -178,7 +202,11 @@ export function initial(d: Scan): Settings {
     d.saved.profiles?.length &&
     d.saved.profiles.some((x) => x.name === d.saved?.active)
   )
-    return { ...d.saved, slot: defaultSlot(d, d.saved.slot) };
+    return {
+      ...d.saved,
+      profiles: d.saved.profiles.map((p) => recoverLegacy(p, d.items)),
+      slot: defaultSlot(d, d.saved.slot),
+    };
   const used = campaigns(d.slots).find((s) => !s.error && s.mods.length);
   const p = used ? fromSave(d.items, used) : blank(tr("默认方案"));
   return {
@@ -235,7 +263,9 @@ export function compareMods(
 export function libraryOrder(profile: Profile, items: Mod[]) {
   const active = new Set(profile.ids);
   const known = new Set([...active, ...items.map((m) => m.id)]);
-  const saved = (profile.libraryOrder ?? []).filter((id) => known.has(id));
+  const saved = (profile.libraryOrder ?? []).filter(
+    (id) => known.has(id) || profile.sources?.[id],
+  );
   const all = uniq([...saved, ...known]);
   let i = 0;
   return all.map((id) => (active.has(id) ? profile.ids[i++] : id));
@@ -342,6 +372,55 @@ export function dragOrder(
   const ref = neighbours[down ? slot - 1 : slot];
   return move(ids, pick, rest.indexOf(ref) + (down ? 2 : 1));
 }
+// Pre-0.1.6 v3 imports sometimes only kept display names in missing.
+// Recover unique numeric Workshop references without overwriting later manual edits.
+export function recoverLegacy(p: Profile, items: Mod[]): Profile {
+  if (
+    !p.missing.length ||
+    p.original?.version !== 3 ||
+    !Array.isArray(p.original.mods)
+  )
+    return p;
+  const original = p.original.mods as {
+    name: string;
+    enabled?: boolean;
+    external_id?: string;
+    provider_id?: string;
+  }[];
+  let reference: Profile;
+  try {
+    reference = readProfile(p.original, items);
+  } catch {
+    return p;
+  }
+  const ids = [...p.ids],
+    sources = { ...p.sources };
+  const missing = p.missing.filter((name) => {
+    const matches = original.filter(
+      (m) => m.name === name && m.enabled !== false,
+    );
+    if (
+      matches.length !== 1 ||
+      matches[0].provider_id === "manual" ||
+      !/^[1-9]\d{0,18}$/.test(matches[0].external_id ?? "")
+    )
+      return true;
+    const id = "s:" + matches[0].external_id;
+    const pos = reference.ids.indexOf(id);
+    if (pos < 0) return true;
+    if (!ids.includes(id)) {
+      const next = reference.ids
+        .slice(pos + 1)
+        .find((key) => ids.includes(key));
+      ids.splice(next ? ids.indexOf(next) : ids.length, 0, id);
+    }
+    sources[id] = reference.sources?.[id] ?? { title: name, version: "" };
+    return false;
+  });
+  return missing.length === p.missing.length
+    ? p
+    : { ...p, ids, missing, sources };
+}
 export function readProfile(file: any, items: Mod[]): Profile {
   if (
     ![1, 3].includes(file?.version) ||
@@ -371,15 +450,33 @@ export function readProfile(file: any, items: Mod[]): Profile {
     const id = String(m.external_id || m.name);
     const same = items.filter((x) => x.steam === steam && x.title === m.name);
     const hit =
-      items.find((x) => m.mod_guid && x.guid === m.mod_guid) ??
+      items.find(
+        (x) =>
+          m.mod_guid &&
+          x.guid === m.mod_guid &&
+          x.steam === steam &&
+          (!steam || !/^\d+$/.test(id) || x.published === id),
+      ) ??
       (steam ? items.find((x) => x.steam && x.published === id) : undefined) ??
       (same.length === 1 && !(steam && /^\d+$/.test(id)) ? same[0] : undefined);
     if (hit) {
+      (p.libraryOrder ??= []).push(hit.id);
       if (m.enabled !== false) p.ids.push(hit.id);
       if (m.mod_guid) byGuid.set(m.mod_guid, hit.id);
+    } else if (steam && /^[1-9]\d{0,18}$/.test(id)) {
+      // Preserve the load slot and group mapping while Steam is downloading.
+      const key = "s:" + id;
+      (p.libraryOrder ??= []).push(key);
+      if (m.enabled !== false) p.ids.push(key);
+      if (m.mod_guid) byGuid.set(m.mod_guid, key);
+      (p.sources ??= {})[key] = {
+        title: m.name || id,
+        version: typeof m.version === "string" ? m.version : "",
+      };
     } else if (m.enabled !== false) p.missing.push(m.name || id);
   }
   p.ids = uniq(p.ids);
+  if (p.libraryOrder) p.libraryOrder = uniq(p.libraryOrder);
   p.original = file.version === 3 ? file : undefined;
   const groups = file.studio_groups ?? file.groups;
   if (Array.isArray(groups))
@@ -389,7 +486,11 @@ export function readProfile(file: any, items: Mod[]): Profile {
       const ids = uniq(
         members
           .map((k: any) => byGuid.get(k?.mod_guid ?? k) ?? k)
-          .filter((k: any) => items.some((x) => x.id === k)) as string[],
+          .filter(
+            (k: any) =>
+              items.some((x) => x.id === k) ||
+              Object.hasOwn(p.sources ?? {}, k),
+          ) as string[],
       );
       if (ids.length) p.groups.push({ name: g.name, ids });
     }

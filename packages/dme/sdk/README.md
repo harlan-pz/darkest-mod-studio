@@ -21,6 +21,7 @@
 | 事件 | 权限 | 输入与返回 |
 | --- | --- | --- |
 | loot.generated | loot | 收到单件饰品 ID，返回 nil 放行，或返回 1 至 32 个已定义的非零 Buff 哈希。第一个返回有效数组的模组生效。仅处理战利品区未分配效果数组的物品，可能包括读档时未领取的掉落 |
+| trinket.acquired | loot 和 inventory.write | DME 1.0.2 增加，先检查 `DME.acquisitions`。输入与返回同 loot.generated，限新增到标准饰品箱或探险背包的单件白板，已有附加效果不触发。庄园写入后调用原生保存 |
 | tooltip | tooltip | 收到原生行字符串数组和 Alt 布尔值。返回 nil 放行或 1 至 32 行新字符串，每行最多 383 字节。第一个替换结果生效。原始行长达到 240 字节则跳过 |
 | trinket_inventory | ui | 收到输入表并重绘。只在庄园原版饰品栏完全展开且游戏有焦点时工作 |
 | panel.close | ui | 清理选择、页码和对话框状态 |

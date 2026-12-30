@@ -39,6 +39,7 @@ const UNSUPPORTED: &str = "游戏文件与支持的 Steam 版本不符";
 const BACKUP: &str = "SDL2.original.dll";
 const TARGET: &str = "SDL2.dll";
 const ORIGINAL: &str = FILES[5].1;
+const PREVIOUS: &str = "db5832953f517606a4a1f60382a0ec64254f8f4461dc4d94ff61211d75b7b7b1";
 
 fn bundled() -> bool {
     DLL.starts_with(b"MZ") && !LICENSE.is_empty()
@@ -211,7 +212,9 @@ pub(super) fn check_dependencies(
     ids: &[String],
 ) -> Result<(), String> {
     if ids.iter().any(|id| items[id].record["requiresDme"] == true)
-        && (!bundled() || owned(game).ok() != Some(sha(DLL)) || !compatible(game))
+        && (!bundled()
+            || !owned(game).is_ok_and(|hash| hash == sha(DLL) || hash == PREVIOUS)
+            || !compatible(game))
     {
         return Err("所选模组需要 DME，请先在「引擎扩展」中安装匹配的版本".into());
     }
@@ -233,10 +236,11 @@ fn manage(game: &Path, action: &str) -> Reply {
     };
     let safe = current.is_ok() && (present || current.as_deref() == Ok(ORIGINAL));
     let compatible = compatible(game);
-    let valid = present && compatible && bundled() && current.ok() == Some(sha(DLL));
+    let previous = present && compatible && current.as_deref() == Ok(PREVIOUS);
+    let valid = previous || (present && compatible && bundled() && current.ok() == Some(sha(DLL)));
     Ok(
         json!({"installed":present,"compatible":compatible,"owned":safe,"valid":valid,
-        "bundled":bundled(),"path":game,"backup":dir.join(BACKUP),"build":BUILD,"version":"1.0.1"}),
+        "bundled":bundled(),"path":game,"backup":dir.join(BACKUP),"build":BUILD,"previous":previous,"version":if previous {"1.0.2"}else{"1.0.3"}}),
     )
 }
 #[tauri::command]

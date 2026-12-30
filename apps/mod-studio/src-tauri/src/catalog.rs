@@ -47,7 +47,7 @@ pub fn json_file(p: &Path) -> Option<Value> {
     }
     serde_json::from_slice(&fs::read(p).ok()?).ok()
 }
-fn scan_one(
+pub(crate) fn scan_one(
     p: &Path,
     steam: bool,
     loc: &Locations,
@@ -76,6 +76,7 @@ fn scan_one(
     let mut refs = BTreeSet::new();
     let mut heroes = BTreeSet::new();
     let mut size = 0;
+    let mut revision = 0u64;
     let mut cover = None;
     for f in WalkDir::new(p).min_depth(1).into_iter().filter_entry(|e| {
         e.depth() == 0 || !e.file_type().is_dir() || !e.path().join("project.xml").is_file()
@@ -91,7 +92,16 @@ fn scan_one(
             .to_string_lossy()
             .replace('\\', "/");
         let key = rel.to_lowercase();
-        size += f.metadata().map(|x| x.len()).unwrap_or(0);
+        let metadata = f.metadata().ok();
+        let len = metadata.as_ref().map(|x| x.len()).unwrap_or(0);
+        size += len;
+        // Order-independent metadata stamp. Avoid rereading multi-GB game assets.
+        if !key.ends_with(".log") && !key.ends_with(".lnk") {
+            use std::hash::{DefaultHasher, Hash, Hasher};
+            let mut h = DefaultHasher::new();
+            (key.as_str(), len, metadata.and_then(|m| m.modified().ok())).hash(&mut h);
+            revision = revision.wrapping_add(h.finish());
+        }
         if key == "preview_icon.png" {
             cover = Some(path.to_owned());
             continue;
@@ -229,7 +239,11 @@ fn scan_one(
     } else {
         json!({"name":title,"source":"mod_local_source"})
     };
-    let record = json!({"requiresDme":requires_dme,"id":id,"title":title,"steam":steam,"published":if steam{folder.as_str()}else{&x.published_file_id},"guid":guid,"version":format!("{}.{}",x.version_major,x.version_minor),"tags":x.tags.tags,"description":desc,"cats":categories,"heroes":heroes,"size":size,"fileCount":files.len(),"imageCount":images.len(),"symbols":entries,"refs":refs,"path":p,"folder":folder,"launch":launch});
+    let starting: Vec<_> = files
+        .iter()
+        .filter_map(|s| crate::campaign::template_name(s))
+        .collect();
+    let record = json!({"startingFiles":starting,"requiresDme":requires_dme,"id":id,"title":title,"steam":steam,"published":if steam{folder.as_str()}else{&x.published_file_id},"guid":guid,"version":format!("{}.{}",x.version_major,x.version_minor),"tags":x.tags.tags,"description":desc,"cats":categories,"heroes":heroes,"size":size,"revision":format!("{revision:016x}"),"fileCount":files.len(),"imageCount":images.len(),"symbols":entries,"refs":refs,"path":p,"folder":folder,"launch":launch});
     Ok((
         id,
         Entry {
@@ -245,10 +259,54 @@ pub fn scan(loc: &Locations) -> (Catalog, Vec<String>) {
     let mut items = Catalog::new();
     let mut notes = vec![];
     let instances = json_file(&loc.official.join("mod_instances.json")).unwrap_or_default();
-    for (dir, steam) in [(loc.game.join("mods"), false), (loc.workshop.clone(), true)] {
-        for p in folders(&dir) {
+    let local = loc.game.join("mods");
+    let mut nested = vec![];
+    for (dir, steam) in [(local.clone(), false), (loc.workshop.clone(), true)] {
+        let mut roots = folders(&dir);
+        if !steam {
+            roots.retain(|p| {
+                if p.join("project.xml").is_file() || saves::plain(p).is_err() {
+                    return true;
+                }
+                let before = nested.len();
+                for entry in WalkDir::new(p)
+                    .min_depth(1)
+                    .max_depth(5)
+                    .into_iter()
+                    .filter_entry(|e| {
+                        e.file_type().is_dir()
+                            && saves::plain(e.path()).is_ok()
+                            && !e
+                                .path()
+                                .parent()
+                                .is_some_and(|parent| parent.join("project.xml").is_file())
+                    })
+                    .flatten()
+                {
+                    if entry.path().join("project.xml").is_file() {
+                        nested.push(entry.into_path());
+                    }
+                }
+                nested.len() == before
+            });
+            roots.append(&mut nested);
+        }
+        for p in roots {
             match scan_one(&p, steam, loc, &instances) {
-                Ok((id, item)) => {
+                Ok((mut id, mut item)) => {
+                    if !steam && p.parent() != Some(local.as_path()) {
+                        if items.contains_key(&id) {
+                            id = format!(
+                                "l:{}",
+                                p.strip_prefix(&local)
+                                    .unwrap()
+                                    .to_string_lossy()
+                                    .replace('\\', "/")
+                            );
+                            item.record["id"] = json!(id);
+                        }
+                        item.record["nested"] = json!(true);
+                    }
                     items.insert(id, item);
                 }
                 Err(e) => {
@@ -258,6 +316,28 @@ pub fn scan(loc: &Locations) -> (Catalog, Vec<String>) {
         }
     }
     (items, notes)
+}
+
+pub fn promote(loc: &Locations, item: &Entry) -> Result<(), String> {
+    let local = loc.game.join("mods");
+    if item.record["nested"] != true
+        || item.launch["source"] != "mod_local_source"
+        || !item.root.starts_with(&local)
+        || !item.root.join("project.xml").is_file()
+    {
+        return Err("模组目录已变化，请重新扫描".into());
+    }
+    for dir in item.root.ancestors() {
+        saves::plain(dir)?;
+        if dir == local {
+            break;
+        }
+    }
+    let target = local.join(item.root.file_name().ok_or("无效目录")?);
+    if target.try_exists().map_err(err)? {
+        return Err("顶层已有同名目录，请先更名".into());
+    }
+    fs::rename(&item.root, target).map_err(err)
 }
 pub fn picture(e: &Entry, i: usize) -> Result<String, String> {
     let p = e.images.get(i).ok_or("没有图片")?;

@@ -18,6 +18,18 @@ import {
 } from "../apps/mod-studio/src/rules";
 
 describe("战役开局", () => {
+  it("空槽全选已安装 DLC，保留难度限制，各槽的勾选相互独立", () => {
+    const installed = [court, "color_of_madness", "arena_mp"];
+    const first = newRules([...installed, court]);
+    expect(first.dlc).toEqual(installed);
+    expect(setMode(first, "new_game_plus").dlc).toEqual(installed.slice(1));
+    first.dlc.pop();
+    expect(newRules(installed).dlc).toEqual([
+      court,
+      "color_of_madness",
+      "arena_mp",
+    ]);
+  });
   it("跳过老路与开局解锁设施互相独立，切换难度不串改开关", () => {
     expect(newRules()).toMatchObject({
       skipRoad: false,
@@ -521,8 +533,8 @@ describe("profiles", () => {
           mods: [{ name: "同名", provider_id: "steam", external_id: "456" }],
         },
         items,
-      ).missing,
-    ).toEqual(["同名"]);
+      ).ids,
+    ).toEqual(["s:456"]);
     expect(
       readProfile(
         { version: 1, mods: [{ name: "三", source: "unknown" }] },

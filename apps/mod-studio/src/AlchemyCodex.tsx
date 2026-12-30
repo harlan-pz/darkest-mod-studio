@@ -25,6 +25,7 @@ import {
   type Base,
 } from "./alchemy";
 import "./alchemy.css";
+import { Bookmark, DestinationContext } from "./CodexSearch";
 
 const t = (zh: string, en: string) => (language() === "en" ? en : zh);
 const types = ["全部", "功能", "常驻", "条件"] as const;
@@ -45,7 +46,10 @@ const title = (b: Base) => t(b.n, b.id.replaceAll("_", " "));
 export default function AlchemyCodex() {
   const [query, search] = useState("");
   const [mode, filter] = useState<(typeof types)[number]>("全部");
-  const [picked, select] = useState(entries[0]);
+  const dest = React.useContext(DestinationContext);
+  const [picked, select] = useState(
+    entries.find((a) => a.id === dest?.id) ?? entries[0],
+  );
   const [base, pin] = useState<Base>();
   const rows = entries.filter(
     (a) =>
@@ -156,7 +160,10 @@ function Detail({
     <div className="alc-detail">
       <div className="alc-heading">
         <FlaskConical />
-        <h2>{label(a)}</h2>
+        <h2>
+          {label(a)}
+          <Bookmark page="炼金词条" itemKey={a.id} id={a.id} />
+        </h2>
         <span>
           {t(kind(a), typeNames[kind(a)])} · {a.tag}
         </span>

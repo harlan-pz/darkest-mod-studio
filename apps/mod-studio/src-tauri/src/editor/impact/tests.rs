@@ -187,3 +187,37 @@ fn local_impacts() {
     }
     println!("{checked} sprite previews decoded");
 }
+
+#[test]
+#[ignore = "Optional local data for the desktop sorting smoke test"]
+fn sorting_fixture() {
+    let Some(dir) = std::env::var_os("DMS_SORT_FIXTURE") else {
+        return;
+    };
+    let loc = catalog::locations().unwrap();
+    let (all, _) = catalog::scan(&loc);
+    let ids = [
+        "s:3219206082",
+        "s:3265025229",
+        "s:1419394405",
+        "s:1513366009",
+        "s:840387268",
+        "s:884767042",
+        "l:ZIMIkKUxiu",
+        "s:2469408896",
+        "l:RandomTrinkets",
+    ];
+    let sources: Sources = ids.iter().map(|k| ((*k).into(), all[*k].clone())).collect();
+    let report = analyze(&loc.game, &sources, false);
+    assert!(report
+        .items
+        .iter()
+        .any(|x| x.changes.iter().any(|c| c.field == "max_slots")));
+    let data =
+        json!({"report":report,"items":sources.iter().map(|x|&x.1.record).collect::<Vec<_>>()});
+    fs::write(
+        PathBuf::from(dir).join("sort-fixture.json"),
+        serde_json::to_vec(&data).unwrap(),
+    )
+    .unwrap()
+}

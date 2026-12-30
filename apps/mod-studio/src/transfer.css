@@ -1,0 +1,338 @@
+.downloadCenter,
+.modUpdates,
+.shareScope {
+  margin: 10px 0;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--soft);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.downloadCenter b,
+.modUpdates summary,
+.shareScope legend {
+  color: var(--gold);
+}
+.modUpdates summary {
+  cursor: pointer;
+}
+.modUpdates div,
+.downloadCenter small {
+  display: block;
+  color: var(--muted);
+  margin-top: 5px;
+}
+.downloadRows {
+  max-height: 180px;
+  overflow: auto;
+}
+.downloadRows button,
+.downloadRows div {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+  margin-top: 5px;
+  white-space: normal;
+  min-height: 32px;
+  height: auto;
+}
+.downloadRows button small {
+  margin: 0 0 0 auto;
+  flex-shrink: 0;
+  color: var(--gold);
+}
+.shareScope {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 24px;
+}
+.shareScope small {
+  width: 100%;
+}
+.transfer .shareScope label {
+  white-space: nowrap;
+  cursor: pointer;
+  align-items: center;
+}
+.transfer .shareScope input[type="radio"] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  flex: none;
+  accent-color: var(--gold);
+}
+.packActions {
+  gap: 6px;
+}
+.smartButton,
+.packActions button,
+.fileButton {
+  min-height: 30px;
+  padding: 0 9px;
+  font-size: 12px;
+}
+.smartButton {
+  color: var(--gold);
+  background: var(--soft);
+  margin-right: 5px;
+}
+.transferChoice svg,
+.ruleRow small,
+.priorityPair svg,
+.transferRow > svg {
+  color: var(--gold);
+}
+dialog:has(.transfer) {
+  width: min(720px, 92vw);
+  max-width: 92vw;
+}
+dialog:has(.packages) {
+  width: min(635px, 92vw);
+}
+.transfer {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.transfer p,
+.transferSettings p,
+.transfer small,
+.transferSettings small {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.transfer p.warning,
+.transfer .warning {
+  color: #ffbb86;
+}
+.transfer label,
+.transferSettings label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.transfer input[type="checkbox"],
+.transferSettings input[type="checkbox"] {
+  margin: 0;
+  width: 16px;
+  height: 16px;
+  min-width: 16px;
+  flex: 0 0 16px;
+  min-height: auto;
+  accent-color: var(--gold);
+}
+.summaryBar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-bottom: 14px;
+  justify-content: space-between;
+}
+.summaryBar b {
+  font-size: 16px;
+  color: var(--gold);
+}
+.summaryBar span {
+  color: #cccbd1;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.transfer .subTabs {
+  display: flex;
+  gap: 6px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+  margin: 0;
+}
+.transfer .subTabs button[aria-pressed="true"],
+.transfer .suggested,
+.transfer button[aria-pressed="true"] {
+  background: var(--soft);
+  color: var(--gold);
+  border-color: var(--gold);
+}
+.transferScroll {
+  overflow: auto;
+  max-height: min(45vh, 480px);
+  padding-right: 5px;
+}
+.transferScroll:empty {
+  display: none;
+}
+.ruleRow,
+.transferRow {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.transferRow,
+.priorityPair,
+.work {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.priorityPair,
+.transferRow b {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.priorityPair > *:not(svg) {
+  flex: 1;
+}
+.priorityPair svg,
+.transferRow > span {
+  flex-shrink: 0;
+}
+.ruleRow .priorityPair + small {
+  display: block;
+  margin-top: 6px;
+  color: var(--muted);
+}
+.ruleRow .flex {
+  margin-top: 5px;
+}
+.ruleRow button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.transferRow > span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+  min-width: 92px;
+}
+.transferRow .up {
+  color: var(--green);
+}
+.transferRow .down {
+  color: var(--muted);
+}
+.transfer .quiet {
+  text-align: center;
+  padding: 20px;
+}
+.ruleEdit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  padding-bottom: 12px;
+}
+.ruleEdit > * {
+  min-width: 0;
+}
+.ruleEdit > button:last-child.primary {
+  justify-self: start;
+}
+.transferChoice {
+  display: flex;
+  width: 100%;
+  text-align: left;
+  justify-content: flex-start;
+  white-space: normal;
+  gap: 14px;
+  padding: 16px;
+  margin-bottom: 10px;
+}
+.transferChoice span {
+  flex: 1;
+  display: grid;
+  gap: 4px;
+}
+.transferChoice b {
+  font-size: 15px;
+}
+.transferChoice strong {
+  color: var(--gold);
+  font-weight: 500;
+}
+.transferScroll + label.warning,
+.transferSettings details,
+.transfer details {
+  margin: 12px 0;
+}
+.transferSettings summary,
+.transfer summary {
+  cursor: pointer;
+  color: var(--gold);
+}
+.transferSettings label {
+  margin: 8px 0;
+}
+.fileButton {
+  cursor: pointer;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #262930;
+  position: relative;
+}
+.fileButton input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.work {
+  justify-content: center;
+  padding: 40px;
+}
+.outputPath {
+  width: 100%;
+}
+@media (max-width: 1350px) {
+  .packActions button span {
+    display: none;
+  }
+  .top:has(.packActions) {
+    gap: 8px;
+    padding: 0 14px;
+  }
+  .top:has(.packActions) .saved {
+    font-size: 0;
+  }
+}
+@media (max-width: 1220px) {
+  .controls .smartButton span {
+    display: none;
+  }
+  .controls .smartButton {
+    padding: 0 6px;
+  }
+  .top:has(.packActions) .profilePicker {
+    max-width: 170px;
+  }
+  .top:has(.packActions) .groupButton span {
+    display: none;
+  }
+  .top:has(.packActions) .saved svg {
+    display: none;
+  }
+}
+@media (max-width: 1090px) {
+  .top:has(.packActions) .profilePicker {
+    max-width: 136px;
+  }
+  .controls .disabledLast {
+    font-size: 0;
+    gap: 0;
+    padding: 0 5px;
+  }
+  .top:has(.packActions) {
+    gap: 5px;
+  }
+  .top:has(.packActions) .divider {
+    display: none;
+  }
+  .top:has(.packActions) .groupButton,
+  .top:has(.packActions) .packActions button {
+    padding: 0 6px;
+  }
+}

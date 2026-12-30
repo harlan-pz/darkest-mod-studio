@@ -11,6 +11,7 @@ type Props = {
   busy: boolean;
   additions: string[];
   toggle: (id: string) => void;
+  all: (yes: boolean) => void;
 };
 
 export function DlcPanel({
@@ -20,6 +21,7 @@ export function DlcPanel({
   busy,
   additions,
   toggle,
+  all,
 }: Props) {
   const enabled = rules?.dlc || [];
   const ids = [...new Set([...(data.installedDlc || []), ...enabled])];
@@ -49,6 +51,16 @@ export function DlcPanel({
         )}
         <small>{note}</small>
       </div>
+      {!unavailable && !!ids.length && (
+        <div className="dlcActions flex">
+          <button disabled={busy} onClick={() => all(true)}>
+            {tr("全选可用项")}
+          </button>
+          <button disabled={busy} onClick={() => all(false)}>
+            {fresh ? tr("取消全选") : tr("取消追加")}
+          </button>
+        </div>
+      )}
       {!unavailable && !!ids.length && (
         <div className="dlcGrid">
           {ids.map((id) => {

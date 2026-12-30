@@ -17,7 +17,9 @@ import { l, label, sourceName } from "./trinkets";
 import "./monsters.css";
 import { SkillEffects, skillNotes, type Skill } from "./MonsterSkill";
 
-type Monster = {
+import { Bookmark, DestinationContext } from "./CodexSearch";
+import { readLocal, writeLocal } from "./workflow";
+export type Monster = {
   key: string;
   name: string;
   id: string;
@@ -188,7 +190,14 @@ function Details({
           <small>
             {m.types.map(term).join(" · ") || l("未分类", "Untyped")}
           </small>
-          <h2>{m.name}</h2>
+          <h2>
+            {m.name}
+            <Bookmark
+              page={m.boss ? "Boss 图鉴" : "怪物图鉴"}
+              itemKey={m.key}
+              id={m.id}
+            />
+          </h2>
           <CopyValue value={m.id} />
           <div className="mcVersions">
             {variants.map((v) => (
@@ -372,12 +381,22 @@ function Shelf({
   boss: boolean;
   rows: Monster[];
 }) {
-  const [scope, setScope] = useState("official"),
-    [support, part] = useState(false),
-    [q, query] = useState(""),
-    [area, region] = useState(""),
-    [type, kind] = useState(""),
-    [version, level] = useState(""),
+  const dest = React.useContext(DestinationContext);
+  const [saved] = useState(() =>
+    readLocal("enemy.filters", {
+      scope: "official",
+      q: "",
+      area: "",
+      type: "",
+      version: "",
+    }),
+  );
+  const [scope, setScope] = useState(dest ? "all" : saved.scope),
+    [support, part] = useState(!!dest?.support),
+    [q, query] = useState(dest ? "" : saved.q),
+    [area, region] = useState(dest ? "" : saved.area),
+    [type, kind] = useState(dest ? "" : saved.type),
+    [version, level] = useState(dest ? "" : saved.version),
     [page, go] = useState(0),
     [key, pick] = useState(""),
     [id, select] = useState(""),
@@ -436,6 +455,28 @@ function Shelf({
     }
     return [...map.values()];
   }, [pool, area, type, version, q]);
+  React.useLayoutEffect(() => {
+    if (!dest) return;
+    const index = groups.findIndex((g) => g[0].key === dest.key);
+    if (index >= 0) {
+      go(Math.floor(index / size));
+      pick(dest.key);
+      select(dest.id);
+    }
+  }, [dest]);
+  useEffect(() => {
+    writeLocal("enemy.filters", { scope, q, area, type, version });
+  }, [scope, q, area, type, version]);
+  const [previous, remember] = useState(() =>
+    readLocal<string[]>("enemy.history", []),
+  );
+  function rememberQuery() {
+    const text = q.trim();
+    if (!text) return;
+    const list = [text, ...previous.filter((x) => x !== text)].slice(0, 15);
+    remember(list);
+    writeLocal("enemy.history", list);
+  }
   const visible = groups.slice(page * size, page * size + size),
     selected = visible.find((g) => g[0].key === key) ?? visible[0],
     current = selected?.find((m) => m.id === id) ?? selected?.[0];
@@ -508,8 +549,7 @@ function Shelf({
                   className={support === !!i ? "chosen" : ""}
                   onClick={() => {
                     part(!!i);
-                    clear();
-                    setScope("official");
+                    reset();
                   }}
                 >
                   {i ? <Skull /> : <Crown />}
@@ -532,7 +572,7 @@ function Shelf({
             { value: "official", label: l("本体 + DLC", "Base + DLC") },
             { value: "mods", label: l("已安装模组", "Installed mods") },
             { value: "all", label: l("全部来源", "All content") },
-            ...[...new Set(base.map((m) => m.source))].map((v) => ({
+            ...[...new Set(rows.map((m) => m.source))].map((v) => ({
               value: v,
               label: sourceName(data, v),
             })),
@@ -545,6 +585,11 @@ function Shelf({
         <label className="search">
           <Search />
           <input
+            list="enemyHistory"
+            onBlur={rememberQuery}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") rememberQuery();
+            }}
             aria-label={l("搜索敌人", "Search enemies")}
             placeholder={l(
               "名称、技能、效果或 ID",
@@ -556,6 +601,11 @@ function Shelf({
               reset();
             }}
           />
+          <datalist id="enemyHistory">
+            {previous.map((p) => (
+              <option key={p} value={p} />
+            ))}
+          </datalist>
           {q && (
             <button
               className="icon"

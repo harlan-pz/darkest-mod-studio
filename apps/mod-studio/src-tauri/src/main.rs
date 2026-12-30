@@ -1,10 +1,15 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod campaign;
 mod catalog;
+mod checks;
 mod editor;
 mod engine;
 mod environment;
+mod monitor;
+mod packs;
+mod protection;
 mod saves;
+mod steam_opening;
 use catalog::{Catalog, Locations};
 use serde_json::{json, Value};
 use std::{
@@ -22,6 +27,8 @@ fn err(e: impl std::fmt::Display) -> String {
 }
 #[derive(Default)]
 struct Data {
+    transfers: packs::Transfers,
+    session: Mutex<Option<monitor::Session>>,
     items: Mutex<Catalog>,
     trinket_images: Mutex<editor::trinkets::Images>,
     monster_images: Mutex<editor::trinkets::Images>,
@@ -40,12 +47,16 @@ fn atomic(dst: &Path, data: &str) -> Result<(), String> {
     fs::rename(tmp, dst).map_err(err)
 }
 #[tauri::command]
-fn save_data(data: Value, state: State<Data>) -> Reply {
+fn save_data(mut data: Value, state: State<Data>) -> Reply {
     let _lock = state.ops.lock().map_err(err)?;
-    let p = home()?.join("studio.json");
+    let root = home()?;
+    protection::protect(&root)?;
+
+    let p = root.join("studio.json");
     if !data["profiles"].is_array() || data["version"] != 1 {
         return Err("无效的配置".into());
     }
+    data["studioVersion"] = json!(env!("CARGO_PKG_VERSION"));
     if p.exists() && catalog::json_file(&p).is_some() {
         fs::copy(&p, p.with_extension("previous.json")).map_err(err)?;
     }
@@ -54,14 +65,18 @@ fn save_data(data: Value, state: State<Data>) -> Reply {
 }
 #[tauri::command]
 fn export_json(data: Value) -> Result<String, String> {
-    if !data["mods"].is_array() {
+    if !data["mods"].is_array() && data["format"] != "dms-rules" {
         return Err("不支持的导出格式".into());
     }
     let base = home()?.join("exports");
     fs::create_dir_all(&base).map_err(err)?;
     let file = base.join(format!(
         "{}-{}.json",
-        if data["version"] == 3 {
+        if data["format"] == "dms-order" {
+            "order"
+        } else if data["format"] == "dms-rules" {
+            "rules"
+        } else if data["version"] == 3 {
             "profile"
         } else {
             "launch"
@@ -100,14 +115,16 @@ fn summary(l: &Locations, items: &Catalog, notes: Vec<String>) -> Value {
             }
         }
     }
-    json!({"items":items.values().map(|x|&x.record).collect::<Vec<_>>(),"notes":n,"collisions":paths,"slots":saves::list(l),"game":l.game,"workshop":l.workshop,"account":l.account,"home":l.home,"official":catalog::official_profiles(l),"saved":prefs,"baseBuffs":base,"installedDlc":campaign::installed(&l.game),"dlcIcons":campaign::icons(&l.game),"environment":{"client":l.client,"running":l.running,"manual":l.manual,"workshop":l.workshop.is_dir()}})
+    json!({"subscribed": environment::active_subscriptions(l),"items":items.values().map(|x|&x.record).collect::<Vec<_>>(),"notes":n,"collisions":paths,"slots":saves::list(l),"game":l.game,"workshop":l.workshop,"account":l.account,"home":l.home,"official":catalog::official_profiles(l),"saved":prefs,"baseBuffs":base,"installedDlc":campaign::installed(&l.game),"dlcIcons":campaign::icons(&l.game),"environment":{"client":l.client,"running":l.running,"manual":l.manual,"workshop":l.workshop.is_dir()}})
 }
 #[tauri::command]
 async fn scan(state: State<'_, Data>) -> Reply {
     let (items, result) = tauri::async_runtime::spawn_blocking(|| -> Result<_, String> {
+        let backup = protection::protect(&home()?)?;
         let loc = catalog::locations()?;
         let (items, notes) = catalog::scan(&loc);
-        let result = summary(&loc, &items, notes);
+        let mut result = summary(&loc, &items, notes);
+        result["upgradeBackup"] = json!(backup);
         Ok((items, result))
     })
     .await
@@ -131,6 +148,8 @@ fn reveal(id: String, workshop: bool, state: State<Data>) -> Reply {
     let mut cmd = Command::new("explorer.exe");
     if id == "@game" {
         cmd.arg(catalog::locations()?.game);
+    } else if id == "@exports" {
+        cmd.arg(home()?.join("exports"));
     } else if id == "@home" {
         cmd.arg(home()?);
     } else {
@@ -184,7 +203,56 @@ fn build_options(items: &Catalog, ids: &[String]) -> Reply {
     }
     Ok(json!({"version":1,"mods":mods}))
 }
+fn check_workshop(l: &Locations, items: &Catalog, ids: &[String]) -> Result<(), String> {
+    let Some(active) = environment::active_subscriptions(l) else {
+        return Ok(());
+    };
+    let missing: Vec<_> = ids
+        .iter()
+        .filter_map(|id| {
+            let num = id.strip_prefix("s:")?;
+            (!active.contains(num)).then(|| {
+                let title = items
+                    .get(id)
+                    .and_then(|item| item.record["title"].as_str())
+                    .unwrap_or(num);
+                format!("{title} ({num})")
+            })
+        })
+        .collect();
+    if !missing.is_empty() {
+        return Err(format!(
+            "当前 Steam 账号未订阅或已禁用以下模组，请在创意工坊订阅或启用，等待同步后重新扫描：{}",
+            missing.join("、")
+        ));
+    }
+    Ok(())
+}
+
+fn needs_profile(saved: &Value, options: &Value) -> bool {
+    saved["empty"] == true || saved["mods"] != options["mods"]
+}
+
+fn check_sunward_dlc(saved: &Value, rules: Option<&campaign::Rules>) -> Result<(), String> {
+    // The transition animation is needed even on the Old Road.
+    let missing = if saved["empty"] == true {
+        !rules.is_some_and(|r| r.dlc.iter().any(|id| id == "color_of_madness"))
+    } else {
+        saved["rules"]["dlc"]
+            .as_array()
+            .is_some_and(|list| !list.iter().any(|id| id == "color_of_madness"))
+    };
+    if missing {
+        return Err(
+            "朝日群岛需要「疯狂之色」。请在战役大厅的模组页启用该 DLC，已有战役需先保存更改。"
+                .into(),
+        );
+    }
+    Ok(())
+}
+
 fn start(
+    state: &Data,
     l: &Locations,
     items: &Catalog,
     i: usize,
@@ -197,52 +265,88 @@ fn start(
     }
     let options = build_options(items, ids)?;
     let slot = saves::slot(l, i)?;
-    saves::verify(&slot, token)?;
+    let saved = saves::verify(&slot, token)?;
+    if saved["recovery"].is_string() {
+        return Err("未完成的开局只能备份、清空或恢复".into());
+    }
+    if !checks::identity(items, ids).is_empty() {
+        return Err("请先处理嵌套目录或同名模组".into());
+    }
     let exe = l.game.join("_windows/win64/Darkest.exe");
     if !exe.is_file() {
         return Err("找不到游戏程序".into());
     }
     engine::check_dependencies(&l.game, items, ids)?;
+    check_workshop(l, items, ids)?;
+    if ids
+        .iter()
+        .any(|id| items[id].record["published"] == "1689234891")
+    {
+        check_sunward_dlc(&saved, rules)?;
+    }
     let mut cmd = Command::new(exe);
-    let dir = l.home.join("launches");
-    fs::create_dir_all(&dir).map_err(err)?;
-    let file = dir.join(format!("{}.json", saves::now()));
-    fs::write(&file, options.to_string()).map_err(err)?;
     if token != "empty" {
-        saves::backup(l, i, token)?;
+        saves::automatic(l, i, token)?;
     }
     saves::verify(&slot, token)?;
     cmd.env("SteamAppId", "262060").arg("-skipvalidation");
     let profile = format!("steam_profile_{i}");
     cmd.current_dir(&l.game)
-        .args(["-skipfeflow", "-profile", &profile, "-mod_profile"])
-        .arg(&file);
+        .args(["-skipfeflow", "-profile", &profile]);
+    // Reapplying an unchanged list can discard entries the game's profile importer skips.
+    let dir = l.home.join("launches");
+    fs::create_dir_all(&dir).map_err(err)?;
+    let run = dir.join(format!("{}", saves::now()));
+    let report = run.with_extension("mounts");
+    cmd.env("DMS_MOUNT_REPORT", &report);
+    let old_log = monitor::stamp(&l.game.join("app.log"));
+    let old_save = monitor::stamp(&slot.join("persist.game.json"));
+    let file = if needs_profile(&saved, &options) {
+        let file = run.with_extension("json");
+        fs::write(&file, options.to_string()).map_err(err)?;
+        cmd.arg("-mod_profile").arg(&file);
+        Some(file)
+    } else {
+        None
+    };
     if let Some(c) = rules {
-        if ids.iter().any(|id| {
-            items[id]
-                .files
-                .iter()
-                .any(|f| f.to_lowercase().starts_with("scripts/starting_save/"))
-        }) {
-            return Err("该方案包含自定义开局文件，请取消自定义战役设置或停用对应模组".into());
-        }
         if c.unlock_buildings {
             cmd.arg("-skiptutorial");
         }
-        campaign::seed(l, &slot, c)?;
     }
-    let pid = match cmd.spawn() {
-        Ok(child) => child.id(),
+    steam_opening::prepare(l, i, rules, ids, ids.iter().map(|id| &items[id]))?;
+    if rules.is_none() {
+        saves::verify(&slot, token)?;
+    }
+    let child = match cmd.spawn() {
+        Ok(child) => child,
         Err(e) => {
             if rules.is_some() {
-                let failed = slot.with_file_name(format!(".studio-start-failed-{}", saves::now()));
-                fs::rename(&slot, &failed)
-                    .map_err(|_| format!("启动失败，开局文件保留在 {}", slot.display()))?;
+                // Keep the seeded slot visible to backup and recovery.
+                return Err(format!(
+                    "启动失败，开局文件保留在 {}。请重新扫描后备份并清空该槽。{e}",
+                    slot.display()
+                ));
             }
             return Err(err(e));
         }
     };
-    Ok(json!({"pid":pid,"file":file}))
+    let pid = child.id();
+    *state.session.lock().map_err(err)? = Some(monitor::Session {
+        child,
+        slot,
+        game: l.game.clone(),
+        report,
+        file,
+        old_log,
+        old_save,
+        expected: options["mods"].clone(),
+        account: l.account,
+        index: i,
+        previous_token: token.to_owned(),
+        last: None,
+    });
+    Ok(json!({"pid":pid}))
 }
 #[derive(serde::Deserialize)]
 struct Request {
@@ -258,7 +362,7 @@ struct Request {
     #[serde(default)]
     english: bool,
 }
-#[tauri::command]
+#[tauri::command(async)]
 fn operate(req: Request, state: State<Data>) -> Reply {
     let _lock = state.ops.lock().map_err(err)?;
     let l = catalog::locations()?;
@@ -269,6 +373,49 @@ fn operate(req: Request, state: State<Data>) -> Reply {
         return Err("Steam 账号发生变化，重新登录并扫描".into());
     }
     idle()?;
+    if matches!(
+        req.action.as_str(),
+        "inspect_save" | "edit_save" | "options" | "preflight"
+    ) {
+        let saved = saves::verify(&saves::slot(&l, req.index)?, &req.token)?;
+        if saved["recovery"].is_string() {
+            return Err("未完成的开局只能备份、清空或恢复".into());
+        }
+        if req.action == "preflight" {
+            let items = state.items.lock().map_err(err)?;
+            let mut issues = checks::inspect(&l, &items, &req.ids, &saved, req.rules.as_ref());
+            if let Err(reason) = build_options(&items, &req.ids).and_then(|_| {
+                engine::check_dependencies(&l.game, &items, &req.ids).map(|_| Value::Null)
+            }) {
+                issues.push(json!({"block":true,"kind":"launch","detail":reason}));
+            }
+            if req.ids.iter().any(|id| id.starts_with("s:"))
+                && environment::active_subscriptions(&l).is_none()
+            {
+                issues.push(json!({"block":false,"kind":"cache","detail":"无法读取 Steam 订阅缓存，请在启动后核对实际挂载。"}));
+            }
+            if req.rules.is_some() {
+                if let Err(issue) =
+                    campaign::check_opening(&l.game, req.ids.iter().filter_map(|id| items.get(id)))
+                {
+                    issues.push(json!({"block":true,"kind":"template","owner":issue.owner,"detail":issue.detail}));
+                }
+            }
+            if let Err(reason) = check_workshop(&l, &items, &req.ids) {
+                issues.push(json!({"block":true,"kind":"steam","detail":reason}));
+            }
+            if req.ids.iter().any(|id| {
+                items
+                    .get(id)
+                    .is_some_and(|e| e.record["published"] == "1689234891")
+            }) {
+                if let Err(reason) = check_sunward_dlc(&saved, req.rules.as_ref()) {
+                    issues.push(json!({"block":true,"kind":"dlc","detail":reason}));
+                }
+            }
+            return Ok(json!(issues));
+        }
+    }
     match req.action.as_str() {
         "inspect_save" => {
             let items = state.items.lock().map_err(err)?;
@@ -298,6 +445,7 @@ fn operate(req: Request, state: State<Data>) -> Reply {
         "launch" => {
             let guard = state.items.lock().map_err(err)?;
             return start(
+                &state,
                 &l,
                 &guard,
                 req.index,
@@ -311,29 +459,63 @@ fn operate(req: Request, state: State<Data>) -> Reply {
     Ok(json!(saves::list(&l)))
 }
 #[tauri::command]
-fn launch_result(file: String) -> Reply {
-    let l = catalog::locations()?;
-    let log = fs::read(l.game.join("app.log")).map_err(err)?;
-    let text = String::from_utf8_lossy(&log).replace('\\', "/");
-    let file = file.replace('\\', "/");
-    let count = text
-        .lines()
-        .find(|s| s.contains("-mod_profile: applied ") && s.contains(&file))
-        .and_then(|s| {
-            s.split("applied ")
-                .nth(1)?
-                .split_whitespace()
-                .next()?
-                .parse::<u32>()
-                .ok()
-        });
-    Ok(json!(count))
+fn promote_nested(id: String, state: State<Data>) -> Reply {
+    let _lock = state.ops.lock().map_err(err)?;
+    idle()?;
+    let items = state.items.lock().map_err(err)?;
+    catalog::promote(&catalog::locations()?, items.get(&id).ok_or("找不到模组")?)?;
+    Ok(json!(true))
+}
+fn launch_report(text: &str, file: &str) -> Option<Value> {
+    let mut skipped = vec![];
+    for line in text.lines() {
+        let Some((_, msg)) = line.split_once("-mod_profile: ") else {
+            continue;
+        };
+        if msg.starts_with("accepted ") {
+            skipped.clear();
+        } else if let Some(item) = msg
+            .strip_prefix("mod ")
+            .and_then(|s| s.strip_suffix(" is not installed; skipping"))
+        {
+            skipped.push(item);
+        } else if let Some(rest) = msg.strip_prefix("applied ") {
+            if rest.contains(file) {
+                let applied = rest.split_whitespace().next()?.parse::<u32>().ok()?;
+                return Some(json!({"applied":applied, "skipped":skipped}));
+            }
+            skipped.clear();
+        }
+    }
+    None
 }
 fn main() {
+    if std::env::args_os()
+        .nth(1)
+        .is_some_and(|v| v == steam_opening::SWITCH)
+    {
+        std::process::exit(if steam_opening::helper().is_ok() {
+            0
+        } else {
+            1
+        });
+    }
     tauri::Builder::default()
         .manage(Data::default())
+        .on_window_event(|window, event| {
+            use tauri::Manager;
+            if let tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) = event {
+                if let Ok(mut paths_in) = window.state::<Data>().transfers.drop.lock() {
+                    *paths_in = paths.clone();
+                }
+                if let Some(webview) = window.get_webview_window(window.label()) {
+                    let _ = webview.eval("window.dispatchEvent(new Event('studio-drop'))");
+                }
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             scan,
+            packs::transfer,
             editor::impact::impact_report,
             editor::impact::preview::impact_preview,
             engine::engine,
@@ -349,7 +531,10 @@ fn main() {
             export_json,
             operate,
             reveal,
-            launch_result
+            promote_nested,
+            protection::export_diagnostic,
+            protection::workshop_status,
+            monitor::launch_result
         ])
         .run(tauri::generate_context!())
         .expect("启动失败")
@@ -357,6 +542,41 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn keep_saved_order_only_for_an_exact_resume() {
+        let steam = json!({"name":"1689234891","source":"Steam"});
+        let local = json!({"name":"Strong Start","source":"mod_local_source"});
+        let saved = json!({"mods":[local,steam]});
+        assert!(!needs_profile(
+            &saved,
+            &json!({"version":1,"mods":[local,steam]})
+        ));
+        assert!(needs_profile(&saved, &json!({"mods":[steam,local]})));
+        assert!(needs_profile(&saved, &json!({"mods":[]})));
+        assert!(needs_profile(
+            &json!({"empty":true,"mods":[]}),
+            &json!({"mods":[]})
+        ));
+    }
+    #[test]
+    fn sunward_requires_active_dlc_when_known() {
+        assert!(check_sunward_dlc(&json!({"empty":true}), None).is_err());
+        assert!(check_sunward_dlc(&json!({"rules":{"dlc":[]}}), None).is_err());
+        assert!(check_sunward_dlc(&json!({"rules":{"dlc":["color_of_madness"]}}), None).is_ok());
+        assert!(check_sunward_dlc(&json!({"rules":null}), None).is_ok());
+    }
+    #[test]
+    fn partial_launch_lists_only_this_launchs_skipped_items() {
+        let log = "[WARNING] -mod_profile: mod 'previous' (Steam) is not installed; skipping\n\
+                   [INFO] -mod_profile: accepted 'test.json'; loadout will be applied before mods mount\n\
+                   [WARNING] -mod_profile: mod '1689234891' (Steam) is not installed; skipping\n\
+                   [INFO] -mod_profile: applied 6 mods from 'test.json'";
+        assert_eq!(
+            launch_report(log, "test.json"),
+            Some(json!({"applied":6,"skipped":["'1689234891' (Steam)"]}))
+        );
+        assert!(launch_report(log, "other.json").is_none());
+    }
     #[test]
     fn order_and_source() {
         let mut items = Catalog::new();

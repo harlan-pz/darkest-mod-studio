@@ -1,5 +1,5 @@
 /* Steam build 27064903 only, after the executable identity check in prepare().
-   The estate owns a fixed 9999-slot system. The adventure bag is read-only. */
+   The estate owns a fixed 9999-slot system. Alchemy transfers only modify the estate. */
 enum {
     town_owner = 0x118e138,
     estate_offset = 0xe50,
@@ -120,7 +120,8 @@ static int l_items(lua_State *L) {
     int index = 0;
     if (!store && (!raid || !region(raid, loot_result + 0x40, 0)))
         return 1;
-    Byte *pack = store ? store : inventory(raid + raid_pack, 16);
+    int pack_slots = storage_slots;
+    Byte *pack = store ? store : inventory_slots(raid + raid_pack, &pack_slots);
     Byte *loot = store ? NULL : inventory(raid + loot_result, 99);
     Byte *model = raid ? raid : *(Byte **)(client + town_owner);
     size_t off = raid ? 8 : 0x748;
@@ -134,13 +135,12 @@ static int l_items(lua_State *L) {
                      : 0;
     for (int inv = 0; inv < 2 + heroes; inv++) {
         Byte *items = inv ? loot : pack;
-        int n = inv ? 99 : (store ? storage_slots : 16);
+        int n = inv ? 99 : pack_slots;
         if (inv >= 2) {
             Byte *hero = ((Byte **)roster.start)[inv - 2];
             if (!region(hero, 0x12e8, 0))
                 continue;
-            items = inventory(hero + 0x1280, 2);
-            n = 2;
+            items = inventory_slots(hero + 0x1280, &n);
         }
         if (!items)
             continue;

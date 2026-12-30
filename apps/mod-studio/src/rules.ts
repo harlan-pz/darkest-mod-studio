@@ -46,13 +46,13 @@ const defaults = {
   town_events: "normal",
   never_again: "strict",
 };
-export function newRules(): Rules {
+export function newRules(installed: string[] = []): Rules {
   return {
     mode: "base",
     estate: "Darkest",
     skipRoad: false,
     unlockBuildings: false,
-    dlc: [],
+    dlc: [...new Set(installed)],
     options: {
       ...Object.fromEntries(Object.keys(general).map((k) => [k, true])),
       dd_mode: true,

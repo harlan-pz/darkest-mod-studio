@@ -79,7 +79,9 @@ export type SavePatch = {
   wallet: Record<string, number>;
   heroes: Record<string, Record<string, string | number | Quirks>>;
 };
+import { RegisterChanges, type Guard } from "./LeaveGuard";
 type Props = {
+  guard: Guard;
   slot: Slot;
   account: number;
   busy: boolean;
@@ -93,7 +95,9 @@ function heroName(name: string) {
       : name;
 }
 
-export function SaveEditor({ slot, account, busy, save }: Props) {
+export function SaveEditor({ slot, account, busy, save, guard }: Props) {
+  const afterSave = React.useRef<() => void>(undefined);
+  const [section, sectionTo] = useState("庄园资源");
   const [data, setData] = useState<Snapshot>();
   const [values, setValues] = useState<Record<string, string>>({});
   const [drafts, setDrafts] = useState<Record<string, Quirks>>({});
@@ -259,8 +263,10 @@ export function SaveEditor({ slot, account, busy, save }: Props) {
     if (busy || errors.length || !diffs.length) return;
     try {
       await save(slot, patch);
+      afterSave.current?.();
     } catch (e) {
       fail(String(e));
+      afterSave.current = undefined;
       ask(false);
     }
   };
@@ -268,134 +274,189 @@ export function SaveEditor({ slot, account, busy, save }: Props) {
     h && (!!h.affliction || !Object.hasOwn(virtues, h.virtue));
   return (
     <>
+      <RegisterChanges
+        guard={guard}
+        changes={
+          diffs.length || errors.length
+            ? {
+                description: tr("庄园资源、英雄或怪癖有未保存的更改。"),
+                invalid: !!errors.length,
+                review: (done) => {
+                  afterSave.current = done;
+                  ask(true);
+                },
+                discard: () => {
+                  setValues({});
+                  setDrafts({});
+                },
+              }
+            : null
+        }
+      />
       <div className="campaignContent saveContent">
+        <div className="subTabs">
+          {["庄园资源", "英雄管理", "怪癖管理"].map((name) => (
+            <button
+              disabled={busy}
+              key={name}
+              aria-pressed={section === name}
+              onClick={() => sectionTo(name)}
+            >
+              {tr(name)}
+            </button>
+          ))}
+        </div>
         <fieldset className="rulesField" disabled={busy}>
-          <h3>
-            <Coins />
-            {tr("庄园资源")}
-          </h3>
-          <div className="walletGrid">
-            {Object.keys(data.wallet).map((id) => controls["w" + id])}
-          </div>
-          <h3>
-            <Users />
-            {tr("英雄名册")}{" "}
-            <small>
-              {keys.length} {tr("人")}
-            </small>
-          </h3>
-          {h ? (
-            <div className="heroGrid">
-              <label>
-                {tr("选择英雄")}
-                <Dropdown
-                  label={tr("选择英雄")}
-                  value={selected}
-                  onChange={select}
-                  options={keys.map((id) => {
-                    const hero = data.heroes[id];
-                    const portrait = data.portraits[hero.portraitKey];
-                    const profession = Object.hasOwn(professions, hero.class)
-                      ? tr(professions[hero.class])
-                      : hero.class;
-                    const level = resolveLevel(
-                      Number(patch.heroes[id]?.xp ?? hero.xp),
-                      data.thresholds,
-                    );
-                    const name = heroName(
-                      String(patch.heroes[id]?.name ?? hero.name),
-                    );
-                    return {
-                      value: id,
-                      label: (
-                        <span className="heroIdentity">
-                          <span className="rosterAvatar" aria-hidden="true">
-                            {profession.slice(0, 1)}
-                            {portrait && (
-                              <img
-                                src={portrait}
-                                alt=""
-                                onError={(e) => {
-                                  e.currentTarget.hidden = true;
-                                }}
-                              />
-                            )}
-                          </span>
-                          <span className="heroTitle" title={name}>
-                            {name}
-                            {patch.heroes[id] ? " *" : ""}
-                          </span>
-                          <span className="heroProfession" title={hero.class}>
-                            {profession}
-                          </span>
-                          <b>
-                            {tr("决心")} {level} {tr("级")}
-                          </b>
-                        </span>
-                      ),
-                    };
-                  })}
-                />
-              </label>
-              <label>
-                {tr("英雄姓名")}
-                <input
-                  value={values[selected + "name"] ?? heroName(h.name)}
-                  onChange={(e) => change(selected + "name", e.target.value)}
-                />
-              </label>
-              <label>
-                {tr("当前美德")}
-                <Dropdown
-                  label={tr("当前美德")}
-                  value={values[selected + "virtue"] ?? h.virtue}
-                  onChange={(val) => change(selected + "virtue", val)}
-                  disabled={protectedTrait}
-                  options={
-                    protectedTrait
-                      ? [
-                          {
-                            value: h.virtue,
-                            label: h.affliction || h.virtue,
-                          },
-                        ]
-                      : Object.entries(virtues).map(([value, label]) => ({
-                          value,
-                          label: tr(label),
-                        }))
-                  }
-                />
-              </label>
-              {Object.keys(fields).map((k) => controls[selected + k])}
-            </div>
-          ) : (
-            <p>{tr("没有可编辑的英雄。")}</p>
-          )}
-          {h && (
+          {section === "庄园资源" ? (
             <>
-              <QuirkEditor
-                key={selected}
-                book={data.quirkBook}
-                current={drafts[selected] ?? h.quirks}
-                others={
-                  new Set(
-                    keys
-                      .filter((id) => id !== selected)
-                      .flatMap((id) =>
-                        Object.keys(drafts[id] ?? data.heroes[id].quirks),
-                      ),
-                  )
-                }
-                change={(next) =>
-                  setDrafts((prev) => ({ ...prev, [selected]: next }))
-                }
-              />
-              <small>
-                {protectedTrait
-                  ? tr("该英雄有折磨或自定义状态，美德已锁定。")
-                  : tr("美德为当前状态，游戏可能在结算时重置。")}{" "}
-                {tr("装备等级为 0–4，实际效果还受职业和升级影响。")}
-              </small>
+              <h3>
+                <Coins />
+                {tr("庄园资源")}
+              </h3>
+              <div className="walletGrid">
+                {Object.keys(data.wallet).map((id) => controls["w" + id])}
+              </div>
+            </>
+          ) : (
+            <>
+              <h3>
+                <Users />
+                {tr("英雄名册")}{" "}
+                <small>
+                  {keys.length} {tr("人")}
+                </small>
+              </h3>
+              {h ? (
+                <div className="heroGrid">
+                  <label>
+                    {tr("选择英雄")}
+                    <Dropdown
+                      label={tr("选择英雄")}
+                      value={selected}
+                      onChange={select}
+                      options={keys.map((id) => {
+                        const hero = data.heroes[id];
+                        const portrait = data.portraits[hero.portraitKey];
+                        const profession = Object.hasOwn(
+                          professions,
+                          hero.class,
+                        )
+                          ? tr(professions[hero.class])
+                          : hero.class;
+                        const level = resolveLevel(
+                          Number(patch.heroes[id]?.xp ?? hero.xp),
+                          data.thresholds,
+                        );
+                        const name = heroName(
+                          String(patch.heroes[id]?.name ?? hero.name),
+                        );
+                        return {
+                          value: id,
+                          label: (
+                            <span className="heroIdentity">
+                              <span className="rosterAvatar" aria-hidden="true">
+                                {profession.slice(0, 1)}
+                                {portrait && (
+                                  <img
+                                    src={portrait}
+                                    alt=""
+                                    onError={(e) => {
+                                      e.currentTarget.hidden = true;
+                                    }}
+                                  />
+                                )}
+                              </span>
+                              <span className="heroTitle" title={name}>
+                                {name}
+                                {patch.heroes[id] ? " *" : ""}
+                              </span>
+                              <span
+                                className="heroProfession"
+                                title={hero.class}
+                              >
+                                {profession}
+                              </span>
+                              <b>
+                                {tr("决心")} {level} {tr("级")}
+                              </b>
+                            </span>
+                          ),
+                        };
+                      })}
+                    />
+                  </label>
+                  {section === "英雄管理" && (
+                    <>
+                      <label>
+                        {tr("英雄姓名")}
+                        <input
+                          value={values[selected + "name"] ?? heroName(h.name)}
+                          onChange={(e) =>
+                            change(selected + "name", e.target.value)
+                          }
+                        />
+                      </label>
+                      <label>
+                        {tr("当前美德")}
+                        <Dropdown
+                          label={tr("当前美德")}
+                          value={values[selected + "virtue"] ?? h.virtue}
+                          onChange={(val) => change(selected + "virtue", val)}
+                          disabled={protectedTrait}
+                          options={
+                            protectedTrait
+                              ? [
+                                  {
+                                    value: h.virtue,
+                                    label: h.affliction || h.virtue,
+                                  },
+                                ]
+                              : Object.entries(virtues).map(
+                                  ([value, label]) => ({
+                                    value,
+                                    label: tr(label),
+                                  }),
+                                )
+                          }
+                        />
+                      </label>
+                      {Object.keys(fields).map((k) => controls[selected + k])}
+                    </>
+                  )}
+                </div>
+              ) : (
+                <p>{tr("没有可编辑的英雄。")}</p>
+              )}
+              {h && (
+                <>
+                  {section === "怪癖管理" ? (
+                    <QuirkEditor
+                      key={selected}
+                      book={data.quirkBook}
+                      current={drafts[selected] ?? h.quirks}
+                      others={
+                        new Set(
+                          keys
+                            .filter((id) => id !== selected)
+                            .flatMap((id) =>
+                              Object.keys(drafts[id] ?? data.heroes[id].quirks),
+                            ),
+                        )
+                      }
+                      change={(next) =>
+                        setDrafts((prev) => ({ ...prev, [selected]: next }))
+                      }
+                    />
+                  ) : (
+                    <small>
+                      {protectedTrait
+                        ? tr("该英雄有折磨或自定义状态，美德已锁定。")
+                        : tr("美德为当前状态，游戏可能在结算时重置。")}{" "}
+                      {tr("装备等级为 0–4，实际效果还受职业和升级影响。")}
+                    </small>
+                  )}
+                </>
+              )}
             </>
           )}
           {errors.length > 0 && <p className="warning">{errors[0]}</p>}
@@ -405,7 +466,7 @@ export function SaveEditor({ slot, account, busy, save }: Props) {
       <div className="launchBar flex">
         <span>
           {diffs.length || errors.length
-            ? tr("离开此页将放弃修改")
+            ? tr("有尚未保存的修改")
             : tr("保存前自动备份整槽")}
         </span>
         <button
@@ -435,7 +496,10 @@ export function SaveEditor({ slot, account, busy, save }: Props) {
         <Dialog
           title={tr("确认修改存档")}
           close={() => {
-            if (!busy) ask(false);
+            if (!busy) {
+              afterSave.current = undefined;
+              ask(false);
+            }
           }}
         >
           <p>
@@ -454,11 +518,17 @@ export function SaveEditor({ slot, account, busy, save }: Props) {
           </div>
           <p>
             {tr(
-              "请保持游戏关闭。保存后可从「备份记录」恢复原档，Steam 可能同步修改。",
+              "请保持游戏关闭。保存后可从「备份恢复」恢复原档，Steam 可能同步修改。",
             )}
           </p>
           <div className="dialogFoot flex">
-            <button disabled={busy} onClick={() => ask(false)}>
+            <button
+              disabled={busy}
+              onClick={() => {
+                afterSave.current = undefined;
+                ask(false);
+              }}
+            >
               {tr("取消")}
             </button>
             <button disabled={busy} className="primary" onClick={commit}>

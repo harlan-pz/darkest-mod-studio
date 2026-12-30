@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 pub struct Rules {
     mode: String,
     estate: String,
-    dlc: Vec<String>,
+    pub dlc: Vec<String>,
     options: BTreeMap<String, Value>,
     pub skip_road: bool,
     #[serde(default)]
@@ -133,9 +133,217 @@ impl Rules {
     }
 }
 
+const TEMPLATE_ERROR: &str = "开局模板不兼容，请在「开局设置」核对提供此文件的模组版本与优先级。";
+
+fn read_template(file: &str, path: &Path) -> Result<Value, String> {
+    let bad = || format!("{} · {TEMPLATE_ERROR}", path.display());
+    saves::plain(path).map_err(|_| bad())?;
+    if fs::metadata(path).map_err(|_| bad())?.len() > 16_000_000 {
+        return Err(bad());
+    }
+    let bytes = fs::read(path).map_err(|_| bad())?;
+    let template: Value =
+        serde_json::from_slice(bytes.strip_prefix(&[239, 187, 191]).unwrap_or(&bytes))
+            .map_err(|_| bad())?;
+    let data = &template["data"];
+    let valid = match file {
+        "persist.game.json" => {
+            template["version"] == 2
+                && data["inraid"] == true
+                && data["raiddungeon"] == "tutorial"
+                && data.get("applied_ugcs_1_0").is_none()
+        }
+        "persist.map.json" => template["version"] == 5 && data["map"].is_object(),
+        "persist.upgrades.json" => template["version"] == 1 && data["purchases"].is_object(),
+        "persist.loading_screen.json" => {
+            template["version"] == 3 && data["background_texture_path"].is_string()
+        }
+        "persist.roster.json" => template["version"] == 513 && data["heroes"].is_object(),
+        "persist.estate.json" => template["version"] == 34 && data["wallet"].is_object(),
+        "persist.raid.json" => {
+            template["version"] == 40993 && data["raid_instance"]["id"] == "tutorial"
+        }
+        _ => false,
+    };
+    valid.then_some(template).ok_or_else(bad)
+}
+
+pub fn template_name(file: &str) -> Option<String> {
+    let lower = file.replace('\\', "/").to_ascii_lowercase();
+    let name = lower.strip_prefix("scripts/starting_save/")?;
+    // Notes, editor backups and OS metadata are not save templates.
+    (name.starts_with("persist.") && name.ends_with(".json")).then(|| name.to_owned())
+}
+
+#[derive(Debug)]
+pub struct TemplateIssue {
+    pub owner: Option<String>,
+    pub detail: String,
+}
+impl TemplateIssue {
+    fn at(item: &catalog::Entry, detail: String) -> Self {
+        let name = item.record["title"].as_str().unwrap_or_default();
+        Self {
+            owner: item.record["id"].as_str().map(str::to_owned),
+            detail: if name.is_empty() {
+                detail
+            } else {
+                format!("{name} · {detail}")
+            },
+        }
+    }
+}
+
+struct Opening {
+    files: BTreeMap<String, Value>,
+    party: Vec<String>,
+}
+
+const PARTY_ERROR: &str = "老路出战名单与初始名册不匹配，请核对任务和名册的模组优先级。";
+fn participants(raid: &Value, roster: &Value) -> Option<Vec<String>> {
+    let heroes = roster["data"]["heroes"].as_object()?;
+    let ids = raid["data"]["party"]["heroes"].as_array()?;
+    if ids.is_empty() {
+        return None;
+    }
+    let mut party = Vec::new();
+    for raw in ids {
+        let id = raw.as_u64()?.to_string();
+        if party.contains(&id) || !heroes.get(&id)?.is_object() {
+            return None;
+        }
+        party.push(id);
+    }
+    Some(party)
+}
+
+// A roster can select skills for additional heroes without supplying purchases.
+// Only fill in initial, rank-zero selections absent from the vanilla unlocks.
+fn add_starting_skills(roster: &Value, upgrades: &mut Value) -> Result<(), String> {
+    let purchases = upgrades["data"]["purchases"]
+        .as_object_mut()
+        .ok_or(TEMPLATE_ERROR)?;
+    let heroes = roster["data"]["heroes"].as_object().ok_or(TEMPLATE_ERROR)?;
+    let existing: std::collections::HashSet<_> = purchases
+        .values()
+        .filter_map(|p| p["instance_number"].as_u64())
+        .collect();
+    for (id, hero) in heroes {
+        let (Ok(instance), Some(class)) = (id.parse::<u32>(), hero["heroClass"].as_str()) else {
+            continue;
+        };
+        if existing.contains(&u64::from(instance)) {
+            continue;
+        }
+        for group in ["selected_combat_skills", "selected_camping_skills"] {
+            let Some(skills) = hero["skills"][group].as_object() else {
+                continue;
+            };
+            for (skill, rank) in skills {
+                if rank != 0 {
+                    continue;
+                }
+                let key = format!("{class}.{skill}");
+                // JSON purchase keys are unique. Never replace another hero's entry.
+                let tree = editor::key_id(&key);
+                purchases.entry(key).or_insert_with(|| {
+                    json!({
+                        "instance_number":instance, "tree_id":tree,
+                        "requirement_code":"0", "is_purchased":true
+                    })
+                });
+            }
+        }
+    }
+    Ok(())
+}
+
+// Only the top provider of each file contributes to the opening.
+fn starting_files<'a>(
+    game: &Path,
+    mods: impl IntoIterator<Item = &'a catalog::Entry>,
+) -> Result<Opening, TemplateIssue> {
+    let mut sources = BTreeMap::new();
+    let mut files = BTreeMap::new();
+    for item in mods {
+        for file in &item.files {
+            let Some(name) = template_name(file) else {
+                continue;
+            };
+            if files.contains_key(&name) {
+                continue;
+            }
+            let value = read_template(&name, &item.root.join(file))
+                .map_err(|reason| TemplateIssue::at(item, reason))?;
+            sources.insert(name.clone(), item);
+            files.insert(name, value);
+        }
+    }
+    let roster = "persist.roster.json";
+    let raid = "persist.raid.json";
+    let upgrades = "persist.upgrades.json";
+    if let Some(provider) = sources
+        .get(roster)
+        .filter(|_| !files.contains_key(upgrades))
+    {
+        let mut base = read_template(upgrades, &game.join("scripts/starting_save").join(upgrades))
+            .map_err(|detail| TemplateIssue {
+                owner: None,
+                detail,
+            })?;
+        add_starting_skills(&files[roster], &mut base)
+            .map_err(|reason| TemplateIssue::at(provider, reason))?;
+        files.insert(upgrades.to_owned(), base);
+    }
+    for key in [roster, raid] {
+        if !files.contains_key(key) {
+            let value = catalog::json_file(&game.join("scripts/starting_save").join(key))
+                .ok_or_else(|| TemplateIssue {
+                    owner: None,
+                    detail: format!("无法读取开局模板 {key}"),
+                })?;
+            files.insert(key.to_owned(), value);
+        }
+    }
+    let party = participants(&files[raid], &files[roster]).ok_or_else(|| {
+        let labels = [raid, roster].map(|key| {
+            let title = sources
+                .get(key)
+                .and_then(|e| e.record["title"].as_str())
+                .unwrap_or("Darkest Dungeon");
+            format!("{key} ({title})")
+        });
+        TemplateIssue {
+            owner: sources
+                .get(raid)
+                .or_else(|| sources.get(roster))
+                .and_then(|e| e.record["id"].as_str())
+                .map(str::to_owned),
+            detail: format!("{} · {PARTY_ERROR}", labels.join(" / ")),
+        }
+    })?;
+    Ok(Opening { files, party })
+}
+
+pub fn check_opening<'a>(
+    game: &Path,
+    mods: impl IntoIterator<Item = &'a catalog::Entry>,
+) -> Result<(), TemplateIssue> {
+    starting_files(game, mods).map(|_| ())
+}
+
 // The game can read its own JSON templates, then serializes them as DSON on save.
-pub fn seed(l: &Locations, slot: &Path, c: &Rules) -> Result<(), String> {
+pub fn seed<'a>(
+    l: &Locations,
+    slot: &Path,
+    c: &Rules,
+    mods: impl IntoIterator<Item = &'a catalog::Entry>,
+) -> Result<(), String> {
     c.validate(None, &installed(&l.game))?;
+    let Opening {
+        files: overrides,
+        party,
+    } = starting_files(&l.game, mods).map_err(|issue| issue.detail)?;
     let parent = slot.parent().ok_or("存档路径无效")?;
     fs::create_dir_all(parent).map_err(err)?;
     let stage = parent.join(format!(
@@ -147,6 +355,9 @@ pub fn seed(l: &Locations, slot: &Path, c: &Rules) -> Result<(), String> {
     let result = (|| -> Result<(), String> {
         let source = l.game.join("scripts/starting_save");
         let load = |file: &str| {
+            if let Some(template) = overrides.get(file) {
+                return Ok(template.clone());
+            }
             catalog::json_file(&source.join(file)).ok_or_else(|| format!("无法读取开局模板 {file}"))
         };
         let write =
@@ -184,20 +395,24 @@ pub fn seed(l: &Locations, slot: &Path, c: &Rules) -> Result<(), String> {
         );
         let mut estate = load("persist.estate.json")?;
         let mut roster = load("persist.roster.json")?;
+        let raid = load("persist.raid.json")?;
         if c.skip_road {
             data["inraid"] = json!(false);
             data["raiddungeon"] = json!("none");
-            let raid = load("persist.raid.json")?;
             let reward = &raid["data"]["raid_instance"]["completion_reward"];
             let gold = &reward["items_definition"]["items"]["0"];
             let wallet = &mut estate["data"]["wallet"]["0"];
             let heroes = roster["data"]["heroes"]
                 .as_object_mut()
                 .ok_or("缺少初始英雄")?;
-            if gold["type"] != "gold" || wallet["type"] != "gold" || heroes.len() != 2 {
+            if gold["type"] != "gold" || wallet["type"] != "gold" {
                 return Err("老路奖励模板不兼容".into());
             }
-            wallet["amount"] = json!(gold["amount"].as_u64().ok_or("缺少老路金币奖励")?);
+            let reward_gold = gold["amount"].as_u64().ok_or("缺少老路金币奖励")?;
+            wallet["amount"] = json!(wallet["amount"]
+                .as_u64()
+                .and_then(|n| n.checked_add(reward_gold))
+                .ok_or("老路奖励模板不兼容")?);
             let xp = reward["resolve_xp"].as_u64().ok_or("缺少老路经验奖励")?;
             // Credit just the Old Road. The loader also expects the empty collections.
             write(
@@ -210,19 +425,24 @@ pub fn seed(l: &Locations, slot: &Path, c: &Rules) -> Result<(), String> {
                     "achievements":{}, "real_achievements":{}, "flashback_completion_counts":{}
                 }}),
             )?;
-            for hero in heroes.values_mut() {
-                if !hero["resolveXp"].is_number() {
-                    return Err("初始英雄格式不支持".into());
-                }
-                hero["resolveXp"] = json!(xp);
+            // Reserve heroes were not on the Old Road and earn no completion XP.
+            for id in party {
+                let hero = heroes.get_mut(&id).ok_or(PARTY_ERROR)?;
+                hero["resolveXp"] = json!(hero["resolveXp"]
+                    .as_u64()
+                    .and_then(|n| n.checked_add(xp))
+                    .ok_or("初始英雄格式不支持")?);
             }
         }
         for name in [
             "persist.map.json",
-            "persist.raid.json",
             "persist.loading_screen.json",
             "persist.upgrades.json",
         ] {
+            if overrides.contains_key(name) {
+                write(name, &load(name)?)?;
+                continue;
+            }
             let path = if name == "persist.map.json" && c.mode == "bloodmoon" {
                 l.game.join("dlc/580100_crimson_court/features/crimson_court/modes/bloodmoon/scripts/starting_save").join(name)
             } else if name == "persist.map.json" && c.mode == "new_game_plus" {
@@ -235,6 +455,7 @@ pub fn seed(l: &Locations, slot: &Path, c: &Rules) -> Result<(), String> {
             fs::copy(path, stage.join(name)).map_err(err)?;
         }
         write("persist.estate.json", &estate)?;
+        write("persist.raid.json", &raid)?;
         write("persist.roster.json", &roster)?;
         write("persist.game.json", &game)?;
         saves::verify(slot, "empty")?;
@@ -533,7 +754,7 @@ pub fn apply(l: &Locations, i: usize, token: &str, next: &Rules) -> Result<(), S
         return Ok(());
     }
     let output = patch(&bytes, &old, next)?;
-    saves::backup(l, i, token)?;
+    saves::automatic(l, i, token)?;
     let tmp = slot.parent().ok_or("槽位路径无效")?.join(format!(
         ".studio-options-{}-{}.tmp",
         std::process::id(),
@@ -615,7 +836,7 @@ mod tests {
             for unlock in [false, true] {
                 c.unlock_buildings = unlock;
                 let dir = root.join(format!("{road}-{unlock}"));
-                seed(&loc, &dir, &c).unwrap();
+                seed(&loc, &dir, &c, []).unwrap();
                 let game = catalog::json_file(&dir.join("persist.game.json")).unwrap();
                 assert_eq!(game["data"]["inraid"], !road);
                 assert_eq!(dir.join("persist.progression.json").is_file(), road);
@@ -625,6 +846,162 @@ mod tests {
             println!("Openings: {}", root.display());
         } else {
             fs::remove_dir_all(root).unwrap();
+        }
+    }
+    #[test]
+    #[ignore = "requires Strong Start and Sunward Isles in the installed Workshop library"]
+    fn local_strong_start() {
+        let loc = catalog::locations().unwrap();
+        let (items, _) = catalog::scan(&loc);
+        let strong = &items["s:911382213"];
+        let sunward = &items["s:1689234891"];
+        assert!(!sunward.root.to_string_lossy().contains('/'));
+        let root = std::env::temp_dir().join(format!("dms-strong-start-{}", saves::now()));
+        let mut rules = sample();
+        rules.dlc = installed(&loc.game)
+            .into_iter()
+            .map(str::to_owned)
+            .collect();
+        rules.estate = "DMS-QA".into();
+        let file = "scripts/starting_save/persist.roster.json";
+        let mut roster = catalog::json_file(&strong.root.join(file)).unwrap();
+        for id in ["1", "2"] {
+            roster["data"]["heroes"][id]["quirks"]["inner_peace"] =
+                json!({"is_new":false,"is_locked":false,"mission_count":0});
+        }
+        let local = catalog::Entry {
+            root: root.join("local"),
+            files: vec![file.into()],
+            ..Default::default()
+        };
+        fs::create_dir_all(local.root.join("scripts/starting_save")).unwrap();
+        fs::write(local.root.join(file), roster.to_string()).unwrap();
+        for skip in [false, true] {
+            rules.skip_road = skip;
+            let slot = root.join(if skip { "town" } else { "road" });
+            seed(&loc, &slot, &rules, [&local, strong, sunward]).unwrap();
+            let read = |name: &str| {
+                catalog::json_file(&slot.join(format!("persist.{name}.json"))).unwrap()["data"]
+                    .clone()
+            };
+            assert_eq!(
+                read("game")["dlc"].as_object().unwrap().len(),
+                rules.dlc.len()
+            );
+            assert!(rules.dlc.iter().any(|id| id == "color_of_madness"));
+            assert_eq!(read("estate")["wallet"]["1"]["amount"], 10);
+            assert_eq!(
+                read("estate")["wallet"]["0"]["amount"],
+                if skip { 5000 } else { 0 }
+            );
+            assert!(read("raid").to_string().contains("skeleton_key"));
+            assert_eq!(read("upgrades")["purchases"].as_object().unwrap().len(), 14);
+            for id in ["1", "2"] {
+                let hero = &read("roster")["heroes"][id];
+                assert!(hero["quirks"]["inner_peace"].is_object());
+                assert_eq!(hero["resolveXp"], if skip { 2 } else { 0 });
+            }
+        }
+        if std::env::var_os("DMS_KEEP_TEST_OPENINGS").is_some() {
+            println!("Openings: {}", root.display());
+        } else {
+            fs::remove_dir_all(root).unwrap();
+        }
+    }
+    #[test]
+    fn roster_supplements_only_missing_initial_skills() {
+        let mut upgrades = json!({"data":{"purchases":{
+            "crusader.smite":{"instance_number":1,"tree_id":151890549}
+        }}});
+        let roster = json!({"data":{"heroes":{
+            "1":{"heroClass":"crusader","skills":{"selected_combat_skills":{"other":0}}},
+            "3":{"heroClass":"crusader","skills":{"selected_combat_skills":{"smite":0}}},
+            "184":{"heroClass":"vestal","skills":{
+                "selected_combat_skills":{"divine_grace":0,"other":1},
+                "selected_camping_skills":{"pray":0}
+            }}
+        }}});
+        add_starting_skills(&roster, &mut upgrades).unwrap();
+        let purchases = &upgrades["data"]["purchases"];
+        assert_eq!(purchases.as_object().unwrap().len(), 3);
+        assert_eq!(purchases["crusader.smite"]["instance_number"], 1);
+        assert_eq!(purchases["vestal.divine_grace"]["instance_number"], 184);
+        assert_eq!(purchases["vestal.pray"]["requirement_code"], "0");
+    }
+    #[test]
+    fn opening_recognizes_only_save_files_and_checks_participants() {
+        for name in ["README.md", "persist.roster.json.bak", "Thumbs.db"] {
+            assert!(template_name(&format!("scripts/starting_save/{name}")).is_none())
+        }
+        let roster = json!({"data":{"heroes":{"1":{},"2":{},"185":{}}}});
+        for bad in [json!([]), json!([1, 1]), json!([1, 3]), json!([2, null])] {
+            assert!(participants(&json!({"data":{"party":{"heroes":bad}}}), &roster).is_none())
+        }
+        assert_eq!(
+            participants(&json!({"data":{"party":{"heroes":[185,1]}}}), &roster).unwrap(),
+            ["185", "1"]
+        );
+    }
+    #[test]
+    #[ignore = "uses downloaded Steam Workshop Full Roster Start 1.2"]
+    fn full_roster_bloodmoon() {
+        let loc = catalog::locations().unwrap();
+        let (items, _) = catalog::scan(&loc);
+        let full = &items["s:1443310858"];
+        let sunward = &items["s:1689234891"];
+        assert_eq!(full.record["version"], "1.2");
+        assert_eq!(full.record["startingFiles"].as_array().unwrap().len(), 2);
+        let mut rules = sample();
+        rules.mode = "bloodmoon".into();
+        rules.estate = "回坑荡欲".into();
+        rules.dlc = installed(&loc.game)
+            .into_iter()
+            .map(str::to_owned)
+            .collect();
+        let root = std::env::temp_dir().join(format!("dms-roster-{}", saves::now()));
+        for skip in [false, true] {
+            rules.skip_road = skip;
+            let slot = root.join(if skip { "town" } else { "road" });
+            check_opening(&loc.game, [full, sunward]).unwrap();
+            seed(&loc, &slot, &rules, [full, sunward]).unwrap();
+            let read = |key: &str| {
+                catalog::json_file(&slot.join(format!("persist.{key}.json"))).unwrap()["data"]
+                    .clone()
+            };
+            let game = read("game");
+            assert_eq!(game["game_mode"], "bloodmoon");
+            assert_eq!(game["estatename"], rules.estate);
+            assert_eq!(game["dlc"].as_object().unwrap().len(), rules.dlc.len());
+            assert_eq!(game["inraid"], !skip);
+            assert!(read("raid").to_string().contains("skeleton_key"));
+            let upgrades = read("upgrades");
+            let purchases = &upgrades["purchases"];
+            assert_eq!(purchases.as_object().unwrap().len(), 129);
+            assert_eq!(
+                purchases["crusader.smite"]["tree_id"],
+                editor::key_id("crusader.smite")
+            );
+            assert_eq!(purchases["vestal.divine_grace"]["instance_number"], 184);
+            assert_eq!(purchases["shieldbreaker.way_of_sway"]["is_purchased"], true);
+            let roster = read("roster");
+            let heroes = roster["heroes"].as_object().unwrap();
+            assert_eq!(heroes.len(), 18);
+            for (id, h) in heroes {
+                assert_eq!(
+                    h["resolveXp"],
+                    if skip && matches!(id.as_str(), "1" | "2") {
+                        2
+                    } else {
+                        0
+                    }
+                )
+            }
+            assert_eq!(fs::read(slot.join("persist.map.json")).unwrap(),fs::read(loc.game.join("dlc/580100_crimson_court/features/crimson_court/modes/bloodmoon/scripts/starting_save/persist.map.json")).unwrap());
+        }
+        if std::env::var_os("DMS_KEEP_TEST_OPENINGS").is_some() {
+            println!("Roster: {}", root.display())
+        } else {
+            fs::remove_dir_all(root).unwrap()
         }
     }
     #[test]
@@ -639,19 +1016,19 @@ mod tests {
             ("estate", json!({"wallet":{"0":{"type":"gold","amount":0}}})),
             (
                 "roster",
-                json!({"heroes":{"a":{"resolveXp":0},"b":{"resolveXp":0}}}),
+                json!({"heroes":{"1":{"resolveXp":0},"2":{"resolveXp":0}}}),
             ),
             (
                 "raid",
-                json!({"raid_instance":{"completion_reward":{"items_definition":{"items":{"0":{"type":"gold","amount":1234}}},"resolve_xp":7}}}),
+                json!({"party":{"heroes":[1,2]},"raid_instance":{"completion_reward":{"items_definition":{"items":{"0":{"type":"gold","amount":1234}}},"resolve_xp":7}}}),
             ),
             ("map", json!({})),
             ("loading_screen", json!({})),
-            ("upgrades", json!({})),
+            ("upgrades", json!({"purchases":{}})),
         ] {
             fs::write(
                 source.join(format!("persist.{key}.json")),
-                json!({"version":2,"data":data}).to_string(),
+                json!({"version":if key == "upgrades" {1} else {2},"data":data}).to_string(),
             )
             .unwrap();
         }
@@ -662,7 +1039,7 @@ mod tests {
         let slot = game.join("profile_0");
         let mut rules = sample();
         rules.skip_road = true;
-        seed(&loc, &slot, &rules).unwrap();
+        seed(&loc, &slot, &rules, []).unwrap();
         let read = |key: &str| {
             catalog::json_file(&slot.join(format!("persist.{key}.json"))).unwrap()["data"].clone()
         };
@@ -670,12 +1047,88 @@ mod tests {
         assert_eq!(read("game")["raiddungeon"], "none");
         assert_eq!(read("progression")["total_quests_finished"], 1);
         assert_eq!(read("estate")["wallet"]["0"]["amount"], 1234);
-        for id in ["a", "b"] {
+        for id in ["1", "2"] {
             assert_eq!(read("roster")["heroes"][id]["resolveXp"], 7);
         }
         rules.skip_road = false;
-        assert!(seed(&loc, &slot, &rules).is_err());
+        assert!(seed(&loc, &slot, &rules, []).is_err());
         assert_eq!(read("game")["inraid"], false);
+        let mut custom = catalog::Entry {
+            root: game.join("Strong Start"),
+            files: vec!["scripts/starting_save/persist.roster.json".into()],
+            ..Default::default()
+        };
+        let path = custom.root.join(&custom.files[0]);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let next = game.join("profile_1");
+        fs::write(&path, r#"{"version":1,"data":{}}"#).unwrap();
+        assert!(seed(&loc, &next, &rules, [&custom]).is_err());
+        assert!(!next.exists());
+        let roster = json!({"version":513,"data":{"heroes":{
+            "1":{"resolveXp":3,"quirks":{"inner_peace":{}}},
+            "2":{"resolveXp":0},
+            "184":{"resolveXp":9,"heroClass":"vestal","skills":{"selected_camping_skills":{"pray":0}}}
+        }}});
+        fs::write(&path, roster.to_string()).unwrap();
+        rules.skip_road = true;
+        seed(&loc, &next, &rules, [&custom]).unwrap();
+        let result = catalog::json_file(&next.join("persist.roster.json")).unwrap();
+        assert_eq!(result["data"]["heroes"]["1"]["resolveXp"], 10);
+        assert_eq!(result["data"]["heroes"]["184"]["resolveXp"], 9);
+        let upgrades = catalog::json_file(&next.join("persist.upgrades.json")).unwrap();
+        assert_eq!(
+            upgrades["data"]["purchases"]["vestal.pray"]["instance_number"],
+            184
+        );
+        assert!(result["data"]["heroes"]["1"]["quirks"]["inner_peace"].is_object());
+        for (name, version, data) in [
+            (
+                "game",
+                2,
+                json!({"inraid":true,"raiddungeon":"tutorial","custom":123}),
+            ),
+            ("map", 5, json!({"map":{"custom":true}})),
+            ("upgrades", 1, json!({"purchases":{}})),
+            (
+                "loading_screen",
+                3,
+                json!({"background_texture_path":"custom.png"}),
+            ),
+        ] {
+            let file = format!("scripts/starting_save/persist.{name}.json");
+            fs::write(
+                custom.root.join(&file),
+                json!({"version":version,"data":data}).to_string(),
+            )
+            .unwrap();
+            custom.files.push(file);
+        }
+        let road = game.join("profile_2");
+        rules.skip_road = false;
+        seed(&loc, &road, &rules, [&custom]).unwrap();
+        // A mod-supplied upgrade template takes precedence, even when empty.
+        let upgrades = catalog::json_file(&road.join("persist.upgrades.json")).unwrap();
+        assert_eq!(upgrades["data"]["purchases"], json!({}));
+        assert_eq!(
+            catalog::json_file(&road.join("persist.game.json")).unwrap()["data"]["custom"],
+            123
+        );
+        assert_eq!(
+            catalog::json_file(&road.join("persist.map.json")).unwrap()["data"]["map"]["custom"],
+            true
+        );
+        assert_eq!(
+            catalog::json_file(&road.join("persist.loading_screen.json")).unwrap()["data"]
+                ["background_texture_path"],
+            "custom.png"
+        );
+        custom
+            .files
+            .push("scripts/starting_save/persist.unknown.json".into());
+        assert!(check_opening(&game, [&custom])
+            .unwrap_err()
+            .detail
+            .contains("开局模板不兼容"));
         fs::remove_dir_all(game).unwrap();
     }
 

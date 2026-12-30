@@ -25,7 +25,7 @@ fn files(root: &Path, folder: &str, suffix: &str) -> Vec<PathBuf> {
 }
 // A quoted ID is a single reference, even when it contains spaces. The
 // shipped files also contain adjacent keys ("id".target) and bare flags.
-pub(super) fn fields(s: &str) -> Value {
+pub(crate) fn fields(s: &str) -> Value {
     let mut row = json!({});
     let mut rest = s.trim();
     let mut key = "";

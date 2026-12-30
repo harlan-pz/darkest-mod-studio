@@ -7,7 +7,7 @@ pub(crate) mod impact;
 pub(crate) mod monsters;
 mod quirks;
 pub(crate) mod trinkets;
-fn key_id(key: &str) -> u32 {
+pub(crate) fn key_id(key: &str) -> u32 {
     key.bytes()
         .fold(0u32, |n, b| n.wrapping_mul(53).wrapping_add(b as u32))
 }

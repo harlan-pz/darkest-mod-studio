@@ -1,5 +1,196 @@
 // Source strings are the Simplified Chinese fallback. Data such as save and mod names is never translated.
 export const english: Readonly<Record<string, string>> = {
+  整合包格式或校验值不正确: "Invalid pack structure or checksum mismatch",
+  "包含不安全的路径、链接或程序文件": "Unsafe path, link or executable",
+  超过整合包大小限制: "Pack size limit exceeded",
+  "请选择 ZIP、7z、DMSpack、JSON 或模组文件夹":
+    "Select a ZIP, 7z, DMSpack, JSON or mod folder",
+  "未找到有效的 project.xml 或项目过多":
+    "No valid project.xml or too many projects",
+  "模组内部包含其他项目，请分开安装":
+    "Nested projects found. Install them separately.",
+  重复模组标题: "Duplicate mod title",
+  多个本地模组重名: "Ambiguous local mod title",
+  请先整理嵌套模组: "Resolve nested mods first",
+  目标目录已被占用: "Target folder in use",
+  重复目标目录: "Duplicate target folder",
+  "游戏目录或账号已变化，请重新导入":
+    "Game folder or account changed. Import again.",
+  "模组在预览后已更改，请重试": "Mod changed after preview. Try again.",
+  目标目录已存在: "Target folder already exists",
+  暂无模组安装备份: "No installation backups yet",
+  "预览已过期，请重新导入": "Preview expired. Import again.",
+  "请检查原模组备份 {}": "Check the original mod backup at {}",
+  缺少指定前置: "Required mods missing",
+  "已满足指定前置，启动时另行检查文件":
+    "Required mods selected. Files are checked on launch.",
+  "保留原有模组，加载顺序或内容将更改。":
+    "Current mods will stay enabled. The order or content will change.",
+  本次启动: "This launch",
+  保存后切换: "Save and switch",
+  请先处理以下问题: "Resolve these issues first",
+  缺少模组或依赖: "Missing mods or requirements",
+  开局设置已暂存: "Draft saved for this slot",
+  游戏管理: "Game management",
+  游戏图鉴: "Compendium",
+  工具: "Tools",
+  启动时关联此方案: "Link preset on launch",
+  启动时解除关联: "Unlink on launch",
+  "仅本次使用会保留原关联，游戏仍可能保存新的模组列表。":
+    "A one-time launch keeps the preset link. The game can still save a different mod list.",
+  战役概览: "Overview",
+  模组配置: "Mods & DLC",
+  "模组与 DLC": "Mods & DLC",
+  开局设置: "New game",
+  备份恢复: "Backups",
+  激活方案: "Activate preset",
+  沿用存档模组: "Saved mods",
+  启动方案: "Launch preset",
+  最近备份: "Latest backup",
+  上次启动: "Last launch",
+  暂无备份: "No backups",
+  无法读取: "Unavailable",
+  新增: "Added",
+  移除: "Removed",
+  顺序变化: "Reordered",
+  缺失: "Missing",
+  自定义开局: "Starting templates",
+  初始名册: "Starting roster",
+  老路任务: "Old Road quest",
+  初始升级: "Starting upgrades",
+  战役设置: "Campaign settings",
+  加载画面: "Loading screen",
+  老路地图: "Old Road map",
+  "同名文件采用方案中排在最前的模组。跳过老路时，仅出战英雄获得经验。":
+    "The first mod in the preset wins for each file. Skipping the Old Road awards XP only to party members.",
+  暂未启动: "Not launched",
+  暂无条目: "No entries",
+  危险操作: "Danger zone",
+  全选可用项: "Select available",
+  取消全选: "Deselect all",
+  取消追加: "Clear additions",
+  自动备份: "Automatic backups",
+  手动备份: "Manual",
+  保护备份: "Protected",
+  高级规则: "Advanced rules",
+  战斗规则: "Combat",
+  城镇规则: "Hamlet",
+  英雄管理: "Heroes",
+  怪癖管理: "Quirks",
+  保存并继续: "Save and continue",
+  放弃修改: "Discard changes",
+  有尚未保存的修改: "Unsaved changes",
+  "请先修正无效的数值。": "Correct invalid values before saving.",
+  "庄园资源、英雄或怪癖有未保存的更改。":
+    "You have unsaved changes to resources, heroes or quirks.",
+  "战役规则或 DLC 有未保存的更改。":
+    "Campaign rules or DLC have pending changes.",
+  搜索图鉴: "Search codex",
+  "搜索饰品、词条、怪物和 Boss":
+    "Search trinkets, affixes, monsters and bosses",
+  最近浏览: "Recent",
+  "正在读取…": "Reading…",
+  "正在检查…": "Checking…",
+  "正在核对模组、订阅与开局文件…":
+    "Checking mods, subscriptions and templates…",
+  还没有启动记录: "No launches yet",
+  "在战役大厅启动后，可在这里核对实际挂载和游戏日志。":
+    "Launch a campaign to review mounted mods and game logs here.",
+  最近启动: "Recent launches",
+  复制诊断报告: "Copy report",
+  已复制: "Copied",
+  启动检查: "Launch checks",
+  本地记录未能持久保存: "Unable to persist this history",
+  尚未收到游戏记录: "Waiting for game data",
+  "本机保留最近 30 条记录。分享前请检查庄园名、方案名和日志中的路径。":
+    "The last 30 records are kept locally. Review estate names, presets and paths in the log before sharing.",
+  每个战役保留: "Keep per campaign",
+  不限: "Unlimited",
+  "生成新自动备份后清理超额副本。手动、保护和旧版备份不受影响。":
+    "Older automatic copies are rotated after a new backup. Manual, protected and legacy backups are retained.",
+  从当前存档创建: "From current save",
+  关联战役: "Linked campaigns",
+  未关联: "None",
+  更新于: "Updated",
+  备注与封面: "Notes & cover",
+  方案备注: "Preset notes",
+  从方案模组选择封面: "Choose a cover from the preset",
+  自动: "Auto",
+  保存: "Save",
+  " 周": " weeks",
+  正常走老路: "Old Road",
+  请检查未匹配的模组: "Check missing mods",
+  待恢复存档: "Recovery required",
+  备份并清空: "Back up and clear",
+  "备份并清空异常槽位？": "Back up and clear this unfinished campaign?",
+  "恢复全选 DLC": "Select all DLC",
+  "游戏未完成建档。可恢复以前的备份，或先备份并清空此槽，再重新开局。":
+    "The game did not finish creating this campaign. Restore a backup or back up and clear the slot to start over.",
+  "无法识别战役文件。仅允许整槽备份、清空和恢复。":
+    "Unrecognized campaign file. Only full backup, clearing and recovery are available.",
+  仅本次使用: "This launch only",
+  不改变绑定: "Keep binding",
+  "当前版本可继续使用。要核对实际挂载列表，请先卸载旧版，再安装内置新版。":
+    "Your current version still works. To verify mounted mods, uninstall the old engine and install the bundled version.",
+  "目录嵌套，游戏无法识别": "Nested folder not recognized by the game",
+  "本地标题重复，请修改其中一个标题":
+    "Duplicate local titles. Rename one in project.xml.",
+  模组缺失: "Missing mod",
+  清单与文件大小不一致: "File size differs from manifest",
+  文件清单异常: "Manifest issue",
+  "检查 DLC": "Check DLC",
+  可能缺少前置模组: "Possible missing dependency",
+  未找到对应定义: "Unresolved references",
+  未能检查的文件数: "Files not checked",
+  "Steam 订阅": "Steam subscriptions",
+  订阅状态未知: "Subscription status unknown",
+  开局模板: "Starting template",
+  启动检查未发现异常: "No launch issues detected",
+  "移至 mods 顶层": "Move to top level of mods",
+  "开局未完成，请重新扫描并检查备份":
+    "Incomplete opening. Rescan and check backups.",
+  游戏异常退出: "Game exited unexpectedly",
+  实际挂载与方案不一致: "Mounted mods differ from the preset",
+  存档列表与方案不一致: "Saved mods differ from the preset",
+  清单未完整应用: "Preset applied only in part",
+  游戏报错: "Game errors",
+  实际挂载已核对: "Mounts verified",
+  "游戏已退出，实际挂载未核实": "Game exited. Mounts unverified.",
+  "清单已应用，实际挂载未核实": "Preset applied. Mounts unverified.",
+  实际挂载未核实: "Mounts unverified",
+  顺序一致: "Order matches",
+  列表或顺序不一致: "List or order differs",
+  缺少: "Missing",
+  额外加载: "Additional mods",
+  未取得本次记录: "No record for this launch",
+  "实际挂载 · DME": "Mounted mods · DME",
+  "需安装新版 DME 才能核实实际挂载。":
+    "Mount verification requires the latest DME.",
+  游戏应用清单: "Game loadout",
+  跳过: "Skipped",
+  存档记录: "Saved loadout",
+  无法读取本次启动记录: "Could not read the launch report",
+  请先处理启动问题: "Resolve launch issues",
+  确认继续战役: "Continue this campaign?",
+  前往大厅确认: "Review in lobby",
+  "将备份当前战役，并沿用存档中的模组顺序。":
+    "The launcher will back up this campaign and keep its saved mod order.",
+  "移动本地模组？": "Move this local mod?",
+  "将下方目录移至游戏 mods 顶层，不覆盖已有目录。移动后重新扫描。":
+    "Move this folder to the top level of the game’s mods directory and rescan. Existing folders are never overwritten.",
+  启动诊断: "Launch diagnostics",
+  查看详情: "View details",
+  "模组目录已变化，请重新扫描": "Mod folder changed. Rescan the library.",
+  无效目录: "Invalid folder",
+  "顶层已有同名目录，请先更名":
+    "A folder with this name already exists. Rename one first.",
+  启动记录已过期: "Launch report expired",
+  "未完成的开局只能备份、清空或恢复":
+    "An incomplete campaign can only be backed up, cleared or restored.",
+  请先处理嵌套目录或同名模组:
+    "Resolve nested folders or duplicate mod titles first.",
+  "无法读取 Steam 订阅缓存，请在启动后核对实际挂载。":
+    "Cannot read the Steam subscription cache. Verify mounted mods after launch.",
   引擎扩展: "Engine",
   暂不可用: "Unavailable",
   进攻: "Offense",
@@ -147,7 +338,7 @@ export const english: Readonly<Record<string, string>> = {
   没有可用战役: "No campaigns available",
   选择新战役的存档槽: "Choose a slot for the new campaign",
   "Steam 空槽 ": "Empty Steam slot ",
-  "仅显示 Steam 空槽。带历史图标的槽位可从「备份记录」恢复。":
+  "仅显示 Steam 空槽。带历史图标的槽位可从「备份恢复」恢复。":
     "Only empty Steam slots are shown. Use Backups to restore slots marked with a history icon.",
   启动设置: "Launch",
   开始新战役: "Start campaign",
@@ -251,15 +442,21 @@ export const english: Readonly<Record<string, string>> = {
     " could not be opened. Rescan and try again.",
   打开创意工坊页面: "Open Workshop page",
   打开模组目录: "Open mod folder",
-  "战役已删除，可在当前槽位的「备份记录」中恢复":
+  "战役已删除，可在当前槽位的「备份恢复」中恢复":
     "Campaign deleted. You can restore it from this slot’s backups.",
-  "已备份并保存，可在「备份记录」恢复原档":
+  "已备份并保存，可在「备份恢复」恢复原档":
     "Saved with a backup. Restore the original from Backups.",
   "已备份原档，战役设置已保存": "Save backed up and campaign settings saved",
   完整槽位备份已校验: "Full backup verified",
   已恢复并备份恢复前的存档:
     "Restored the campaign and backed up the previous save",
   "游戏已启动，正在核对加载日志…": "Game launched. Checking the load log…",
+  "已按存档原有模组顺序启动，退出游戏后请重新扫描。":
+    "Launched with the save’s original mod order. Rescan after exiting the game.",
+  游戏退出码: "Game exit code",
+  模组变动: "Mod changes",
+  无法启动战役: "Could not launch the campaign",
+  "。游戏跳过了 ": " The game skipped ",
   "未在日志中确认加载数量，请检查 app.log":
     "Could not verify the mod count. Check app.log.",
   "游戏确认已应用 ": "The game loaded ",
@@ -269,7 +466,7 @@ export const english: Readonly<Record<string, string>> = {
   名称不能为空: "Enter a name",
   方案名已存在: "Preset name already exists",
   请先选择有效的战役槽位: "Choose a valid campaign slot first",
-  请在启动设置填写庄园名称: "Enter the estate name in Launch",
+  请在开局设置填写庄园名称: "Enter the estate name in New game",
   请先在方案中处理未匹配项: "Resolve missing mods in your preset first",
   前置: "Required",
   "请先启用前置模组 · ": "Enable this dependency first · ",
@@ -428,7 +625,7 @@ export const english: Readonly<Record<string, string>> = {
     "The launcher will back up the save and apply the new list. Removing classes or items may affect progress.",
   项原有模组将停用: "previously active mods will be disabled",
   "庄园名「": "Estate “",
-  "将先备份完整战役，再清空这个 Steam 槽位。可在该槽的「备份记录」中恢复。别名与方案关联会解除，模组和方案都会保留。":
+  "将先备份完整战役，再清空这个 Steam 槽位。可在该槽的「备份恢复」中恢复。别名与方案关联会解除，模组和方案都会保留。":
     "The full campaign will be backed up before clearing this Steam slot. Restore it from Backups. The alias and preset link will be removed. Your mods and presets will be kept.",
   "请退出游戏并等待 Steam 同步结束。云同步可能恢复旧档或同步删除。":
     "Exit the game and wait for Steam to finish syncing. Cloud sync may restore the old save or propagate the deletion.",
@@ -606,7 +803,7 @@ export const english: Readonly<Record<string, string>> = {
   保存修改: "Save edits",
   确认修改存档: "Confirm save edits",
   项更改: "changes",
-  "请保持游戏关闭。保存后可从「备份记录」恢复原档，Steam 可能同步修改。":
+  "请保持游戏关闭。保存后可从「备份恢复」恢复原档，Steam 可能同步修改。":
     "Keep the game closed. You can restore the original from Backups. Steam may sync these changes.",
   概览: "Overview",
   文件: "Files",
@@ -728,9 +925,16 @@ export const english: Readonly<Record<string, string>> = {
   "模组已被移除，请重新扫描": "Mod removed. Please rescan.",
   自定义开局只适用于空槽: "Custom starts require an empty slot",
   找不到游戏程序: "Game executable not found",
-  "该方案包含自定义开局文件，请取消自定义战役设置或停用对应模组":
-    "This preset overrides starting files. Use game defaults or disable the affected mods.",
-  "启动失败，开局文件保留在 {}": "Launch failed. Starting files kept at {}",
+  "开局模板不兼容，请在「开局设置」核对提供此文件的模组版本与优先级。":
+    "Incompatible starting template. Check the mod version and load order in New game.",
+  "老路出战名单与初始名册不匹配，请核对任务和名册的模组优先级。":
+    "The Old Road party does not match the roster. Check the load order of the quest and roster mods.",
+  "当前 Steam 账号未订阅或已禁用以下模组，请在创意工坊订阅或启用，等待同步后重新扫描：{}":
+    "These mods are missing from the active Steam subscriptions. Subscribe or enable them in the Workshop, wait for sync and rescan. {}",
+  "朝日群岛需要「疯狂之色」。请在战役大厅的模组页启用该 DLC，已有战役需先保存更改。":
+    "Sunward Isles requires The Color of Madness. Enable this DLC in Mods & DLC. Save the changes first for existing campaigns.",
+  "启动失败，开局文件保留在 {}。请重新扫描后备份并清空该槽。{}":
+    "Launch failed. Opening files kept at {}. Rescan, then back up and clear the slot. {}",
   "仅支持 Steam 战役": "Steam campaigns only",
   "Steam 账号发生变化，重新登录并扫描":
     "Steam account changed. Sign in and rescan.",

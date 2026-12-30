@@ -1,6 +1,6 @@
 {
   "productName": "Darkest Mod Studio",
-  "version": "0.1.1",
+  "version": "0.1.6",
   "identifier": "com.myriadlives.modstudio",
   "build": {
     "beforeBuildCommand": "pnpm -w build",
@@ -18,7 +18,7 @@
         "minWidth": 1000,
         "minHeight": 660,
         "resizable": true,
-        "dragDropEnabled": false,
+        "dragDropEnabled": true,
         "backgroundColor": "#121419"
       }
     ],

@@ -51,6 +51,9 @@ struct Item {
     ids: Vec<String>,
     paths: Vec<String>,
     identical: bool,
+    // Equivalence classes when three or more providers share a path.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    variants: Vec<usize>,
     unreadable: Vec<String>,
     definition: bool,
     changes: Vec<Change>,
@@ -196,6 +199,14 @@ fn analyze(game: &Path, sources: &Sources, english: bool) -> Report {
             continue;
         }
         item.identical = item.unreadable.is_empty() && hashes.windows(2).all(|w| w[0] == w[1]);
+        if hashes.len() > 2 && !item.identical {
+            let mut seen = BTreeMap::new();
+            item.variants = hashes
+                .iter()
+                .enumerate()
+                .map(|(i, hash)| *seen.entry(hash).or_insert(i))
+                .collect();
+        }
         if !item.identical && docs.iter().all(|d| !d.is_empty()) {
             let keys: BTreeSet<_> = docs.iter().flat_map(|doc| doc.keys()).collect();
             let max = remaining.min(180);

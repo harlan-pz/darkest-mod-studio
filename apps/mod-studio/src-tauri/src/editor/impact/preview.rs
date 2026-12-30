@@ -68,7 +68,8 @@ pub(crate) async fn impact_preview(
         if let Some(key) = path.filter(|s| s.ends_with(".png")) {
             for (_, e) in sources {
                 if let Some(file) = e.files.iter().find(|name| name.to_lowercase() == key) {
-                    return catalog::png(&e.root, &e.root.join(file), 12_000_000).map(Value::String);
+                    return catalog::png(&e.root, &e.root.join(file), 12_000_000)
+                        .map(Value::String);
                 }
             }
         } else if let Some([hero, skin, action]) = pose {

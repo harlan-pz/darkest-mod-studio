@@ -14,6 +14,7 @@ export type ImpactFile = {
   ids: string[];
   definition: boolean;
   identical: boolean;
+  variants?: number[];
   unreadable: string[];
   total: number;
   changes: Delta[];
@@ -390,8 +391,8 @@ export function category(file: ImpactFile, names: Report["names"]) {
                   )
                 : path.startsWith("scripts/starting_save/")
                   ? t(
-                      "影响新战役，不能与自定义开局一起使用。",
-                      "Affects new campaigns. Incompatible with custom openings.",
+                      "同名开局模板由优先级最高的模组提供。启动器将检查文件版本和结构。",
+                      "The highest-priority mod supplies each starting template. The launcher checks its version and structure.",
                     )
                   : t(
                       "按方案从上到下比较同路径文件。",

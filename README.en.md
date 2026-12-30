@@ -2,23 +2,31 @@
 
 [MIT](LICENSE) · [Code signing policy](SIGNING.md) · [Privacy](SIGNING.md#privacy-policy) · [Windows builds](https://github.com/harlan-pz/darkest-mod-studio/actions/workflows/windows.yml)
 
-[简体中文](README.md) · English　|　[Download v0.1.1 · Windows x64](https://github.com/harlan-pz/darkest-mod-studio/releases/tag/v0.1.1) · [Releases](https://github.com/harlan-pz/darkest-mod-studio/releases)
+[简体中文](README.md) · English　|　[Download v0.1.6 · Windows x64](https://github.com/harlan-pz/darkest-mod-studio/releases/tag/v0.1.6) · [Releases](https://github.com/harlan-pz/darkest-mod-studio/releases)
 
 An unofficial desktop launcher for the Steam edition of **Darkest Dungeon I**. Sort your mods once and save the load order as a preset. Start a new estate with the entire preset, or link different presets to different campaigns.
 
 ![Campaigns showing the selected estate, linked preset, difficulty and DLC](docs/screenshots/campaigns-en.png)
 
-> Screenshots show the launcher with fictional campaigns, sample mods and illustrative icons. Install the game, DLC and mods separately.
+> Screenshots show the launcher with fictional campaigns, sample mods and illustrative icons. Install the game, DLC and mods separately. The screenshots show an earlier version. Some controls have moved.
 
 ## Download and upgrade
 
-Download [Darkest-Mod-Studio-0.1.1-x64-setup.exe](https://github.com/harlan-pz/darkest-mod-studio/releases/download/v0.1.1/Darkest-Mod-Studio-0.1.1-x64-setup.exe) under **Assets** on the [v0.1.1 release page](https://github.com/harlan-pz/darkest-mod-studio/releases/tag/v0.1.1). This build is **unsigned**. Windows may report an unknown publisher. To check the download, open PowerShell in the download folder and compare the result below with [SHA256SUMS.txt](https://github.com/harlan-pz/darkest-mod-studio/releases/download/v0.1.1/SHA256SUMS.txt). A matching checksum cannot verify the publisher’s identity.
+Download [Darkest-Mod-Studio-0.1.6-x64-setup.exe](https://github.com/harlan-pz/darkest-mod-studio/releases/download/v0.1.6/Darkest-Mod-Studio-0.1.6-x64-setup.exe) under **Assets** on the [v0.1.6 release page](https://github.com/harlan-pz/darkest-mod-studio/releases/tag/v0.1.6). This build is **unsigned**. Windows may report an unknown publisher. To check the download, open PowerShell in the download folder and compare the result below with [SHA256SUMS.txt](https://github.com/harlan-pz/darkest-mod-studio/releases/download/v0.1.6/SHA256SUMS.txt). A matching checksum cannot verify the publisher’s identity.
 
 ```powershell
-Get-FileHash .\Darkest-Mod-Studio-0.1.1-x64-setup.exe -Algorithm SHA256
+Get-FileHash .\Darkest-Mod-Studio-0.1.6-x64-setup.exe -Algorithm SHA256
 ```
 
 **Missing a campaign?** Version 0.1.1 fixes a read failure affecting saves with subfolders. Leave `backup`, `plot_crimson_court_1` and `plot_crimson_court_2` in place, let Steam Cloud sync and click **Rescan**. The launcher reads the current campaign from the slot root and preserves nested folders during full backups and restores. A slot containing only a backup stays unavailable for new campaigns.
+
+## What's new in 0.1.6
+
+- The [standalone executable](https://github.com/harlan-pz/darkest-mod-studio/releases/download/v0.1.6/Darkest-Mod-Studio-0.1.6.exe) shares settings with the installed app. Close older versions before upgrading. The first scan backs up existing settings under `%LOCALAPPDATA%\DarkestModStudio\upgrades\before-0.1.6`.
+- Confirm every launch in Campaigns. New campaigns select eligible installed DLC by default. Custom starts register the new files in an empty Steam slot. Sign in and let Steam finish syncing first.
+- Preview smart sorting, pin positions and set patch priorities. Suggestions cannot guarantee compatibility. Export enabled mods by default or include the full library order. Choose order JSON, a light pack or an offline pack. Share only files you may redistribute. Install scripts only from trusted sources.
+- Open missing Workshop items from Campaigns or Presets and rescan after downloading. Launch checks cover Workshop readiness and changes since the last campaign session. Diagnostics compares the loadout, save and game log and exports a text report. Verifying actual mounts requires DME 1.0.3. Review reports before sharing.
+
 
 ## Start your first campaign
 
@@ -27,7 +35,7 @@ Get-FileHash .\Darkest-Mod-Studio-0.1.1-x64-setup.exe -Algorithm SHA256
 3. Open **Presets → New preset**, then **Edit mods**. Filter the library, press **Ctrl+A** to select the results and right-click to enable them together. Drag a row to move it. The top mod has the highest priority.
 4. Choose **Campaigns → New campaign**, select an empty Steam slot and review the starting preset. Pick your estate name, difficulty and DLC, then confirm the launch.
 
-An existing campaign without a linked preset keeps its recorded mods and load order. To change it, select a linked preset on the **Launch** tab and review which mods will be added or removed.
+An existing campaign without a linked preset keeps its recorded mods and load order. To change it, select a linked preset on the **Mods & DLC** tab and review which mods will be added or removed.
 
 ## Organize and share load orders
 
@@ -54,7 +62,7 @@ Search the 72 entries in **Alchemy Affixes** by name, condition or ID. Filter by
 
 You can browse the affixes, trinkets, monsters and bosses without installing DME. Some affix descriptions and game content are in Simplified Chinese.
 
-For in-game rolls, exit the game, back up your campaign and check that you have Steam Windows x64 build `27064903`. Choose **Engine → Install DME** to install the included [DME 1.0.1](packages/dme/). This backs up and replaces the game’s `SDL2.dll`. Install [Random Trinkets 1.0.2](mods/RandomTrinkets/) separately, rescan and enable it in your campaign preset. Keep the mod enabled for campaigns with rolled trinkets. If a tooltip lists several possible effects for items with the same name, check the item by position in the alchemy workshop.
+For in-game rolls, exit the game, back up your campaign and check that you have Steam Windows x64 build `27064903`. Choose **Engine → Install DME** to install the included [DME 1.0.3](packages/dme/). This backs up and replaces the game’s `SDL2.dll`. Install [Random Trinkets 1.0.2](mods/RandomTrinkets/) separately, rescan and enable it in your campaign preset. Keep the mod enabled for campaigns with rolled trinkets. If a tooltip lists several possible effects for items with the same name, check the item by position in the alchemy workshop.
 
 ## Campaigns and saves
 

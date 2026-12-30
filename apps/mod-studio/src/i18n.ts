@@ -59,8 +59,11 @@ export function diagnostic(raw: string): string {
   if (Object.hasOwn(english, raw)) return tr(raw);
   if (raw.startsWith("Error: ")) return diagnostic(raw.slice(7));
   const split = raw.lastIndexOf(" · ");
-  if (split >= 0)
+  if (split >= 0) {
+    const prefix = raw.slice(0, split);
+    if (Object.hasOwn(english, prefix)) return tr(prefix) + raw.slice(split);
     return raw.slice(0, split + 3) + diagnostic(raw.slice(split + 3));
+  }
   for (const { pattern, fields, en } of templates) {
     const match = pattern.exec(raw);
     if (match)

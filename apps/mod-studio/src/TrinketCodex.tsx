@@ -30,6 +30,7 @@ import {
   type Trinket,
 } from "./trinkets";
 import "./trinkets.css";
+import { Bookmark, DestinationContext } from "./CodexSearch";
 
 export function CopyValue({ value }: { value: string }) {
   const [status, set] = useState("");
@@ -222,7 +223,10 @@ function Detail({
           <small>
             {x.rarity}　·　{x.heroes.join(" / ") || l("全职业", "All classes")}
           </small>
-          <h2>{x.name}</h2>
+          <h2>
+            {x.name}
+            <Bookmark page="饰品图鉴" itemKey={x.key} id={x.raw.id} />
+          </h2>
           <CopyValue value={r.id} />
           <small>
             {sourceName(data, x.source)}
@@ -361,7 +365,8 @@ function priority(x: Trinket) {
   return i < 0 ? featured.length : i;
 }
 function Catalog({ book, data }: { book: Book; data: Scan }) {
-  const [scope, setScope] = useState("official"),
+  const dest = React.useContext(DestinationContext);
+  const [scope, setScope] = useState(dest ? "all" : "official"),
     [q, search] = useState(""),
     [hero, setHero] = useState(""),
     [tier, setTier] = useState(""),
@@ -391,6 +396,14 @@ function Catalog({ book, data }: { book: Book; data: Scan }) {
       ),
     [entries, hero, source, tier, q],
   );
+  React.useLayoutEffect(() => {
+    if (!dest) return;
+    const index = rows.findIndex((x) => x.key === dest.key);
+    if (index >= 0) {
+      setPage(Math.floor(index / size));
+      pick(dest.key);
+    }
+  }, [dest]);
   const visible = rows.slice(page * size, page * size + size);
   const presets = useMemo(
     () =>

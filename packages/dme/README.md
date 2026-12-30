@@ -1,6 +1,6 @@
-# Darkest Mod Engine 1.0.1
+# Darkest Mod Engine 1.0.3
 
-DME 是《暗黑地牢 1》Steam Windows x64 Build 27064903 的本地扩展框架。Lua 5.4.8 已嵌入 SDL2，玩家无需另装解释器、DDX 或 Mod Loader。当前 API 1 覆盖单件饰品掉落、原生提示框、庄园饰品栏和战斗帧。其他场景或不同游戏构建需要增加原生适配。
+DME 是《暗黑地牢 1》Steam Windows x64 Build 27064903 的本地扩展框架。Lua 5.4.8 已嵌入 SDL2，玩家无需另装解释器、DDX 或 Mod Loader。当前 API 1 覆盖单件饰品掉落与入库、原生提示框、庄园饰品栏和战斗帧。其他场景或不同游戏构建需要增加原生适配。
 
 ## 安装与升级
 
@@ -10,6 +10,8 @@ DME 是《暗黑地牢 1》Steam Windows x64 Build 27064903 的本地扩展框�
 
 [Random Trinkets](../../mods/RandomTrinkets/) 需同步升级到 Lua 版。保留 `added_buffs` 和原生 Buff ID。旧版协议 3/4 的专用二进制解释器已经退出引擎，旧的数据包单独放进新框架不会运行。旧版通用 `dme/loot.ini` v1 仍可使用。不要同时挂载新旧同名包。
 
+启动器 0.1.3 可通过进程环境变量 `DMS_MOUNT_REPORT` 指定本地快照路径。游戏挂载列表发生变化时，扩展通过临时文件替换快照，首行写进程号和数量，后续各行按顺序写来源和名称，字段用制表符分隔。未取得有效快照时启动器显示未核实。此功能无需启用 Lua 玩法模组。
+
 ## 分层
 
 | 位置 | 责任 |
@@ -17,6 +19,7 @@ DME 是《暗黑地牢 1》Steam Windows x64 Build 27064903 的本地扩展框�
 | [steam.c](steam.c) | 识别可执行文件、跟踪游戏已挂载项目、发现本地和同库工坊目录、写入首次生成的掉落 |
 | [runtime.h](runtime.h) | 清单、模块读取、独立 Lua 状态、回调分发、权限和配额 |
 | [catalog.h](catalog.h) | 按挂载顺序解析内容目录、静态饰品定义、关联 Buff 类型、中英文编译名称与图标。只提供数据，玩法和材料策略由独立脚本处理 |
+| [acquire.h](acquire.h) | 对比标准饰品箱、背包和装备中的白板数量，保护换装及回城转存，向已授权脚本分发新增单件 |
 | [inventory.h](inventory.h) | 读取附有 Buff 的饰品快照，两次点击之间保存并复核库存交易 |
 | [tooltip.h](tooltip.h) | 获取本次提示框的行和 Alt 状态，校验替换行并保留行样式 |
 | [combat.h](combat.h) | 战斗和效果快照，生命、压力、持续伤害和效果参数操作 |

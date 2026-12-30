@@ -83,7 +83,28 @@ export function Source({ slot: x }: { slot: Slot }) {
   );
 }
 
+import { RegisterChanges, type Guard } from "./LeaveGuard";
+import {
+  CampaignOverview,
+  ModChanges,
+  StartingProviders,
+} from "./CampaignOverview";
+import { selectDlc } from "./workflow";
+import type { Entry } from "./Diagnostics";
+import { WorkshopLinks } from "./Transfer";
+import { changedMods, type Snapshot } from "./health";
+import { t as translate } from "./impact";
 type Props = {
+  guard: Guard;
+  visit: (id: string) => void;
+  last?: Entry;
+  baseline?: Snapshot;
+  diagnose: (time?: number) => void;
+  link: boolean;
+  setLink: (v: boolean) => void;
+  choosePlan: (p: Profile) => void;
+  checking: boolean;
+  once?: Profile;
   saveEdits: (slot: Slot, patch: SavePatch) => Promise<void>;
   draft?: Rules;
   saveRules: (rules?: Rules) => Promise<void>;
@@ -192,11 +213,13 @@ export function Launcher(props: Props) {
               <span className="cardMeta">
                 {x.empty
                   ? tr("尚未创建")
-                  : x.error
-                    ? tr("无法读取，请检查存档")
-                    : [difficulty(x), place(x), x.mods.length + tr(" 个模组")]
-                        .filter(Boolean)
-                        .join("  ·  ")}
+                  : x.recovery
+                    ? tr("待恢复存档")
+                    : x.error
+                      ? tr("无法读取，请检查存档")
+                      : [difficulty(x), place(x), x.mods.length + tr(" 个模组")]
+                          .filter(Boolean)
+                          .join("  ·  ")}
               </span>
               {x.date && (
                 <span className="cardDate">
@@ -212,7 +235,13 @@ export function Launcher(props: Props) {
         </div>
       </aside>
       {slot ? (
-        <Campaign {...props} slot={slot} key={key(slot) + ":" + slot.token} />
+        <Campaign
+          {...props}
+          slot={slot}
+          key={
+            key(slot) + ":" + (slot.empty ? "new" : (slot.recovery ?? "active"))
+          }
+        />
       ) : (
         <div className="noCampaign">
           <Castle size={42} />
@@ -239,7 +268,7 @@ export function Launcher(props: Props) {
               ))}
             </div>
             <p>
-              {tr("仅显示 Steam 空槽。带历史图标的槽位可从「备份记录」恢复。")}
+              {tr("仅显示 Steam 空槽。带历史图标的槽位可从「备份恢复」恢复。")}
             </p>
           </div>
         </Dialog>
@@ -249,6 +278,17 @@ export function Launcher(props: Props) {
 }
 
 function Campaign({
+  once,
+  guard,
+  visit,
+  last,
+  baseline,
+  retry,
+  diagnose,
+  link,
+  setLink,
+  choosePlan,
+  checking,
   saveEdits,
   draft,
   saveRules,
@@ -266,7 +306,14 @@ function Campaign({
   remove,
   restore,
 }: Props & { slot: Slot }) {
-  const [tab, show] = useState("启动设置");
+  const [tab, show] = useState(
+    x.recovery ? "备份恢复" : x.empty ? "开局设置" : "战役概览",
+  );
+  const afterSave = useRef<() => void>(undefined);
+  const cancelSave = () => {
+    afterSave.current = undefined;
+    ask(false);
+  };
   const [additions, stage] = useState<string[]>([]);
   const [confirm, ask] = useState(false);
   const [error, fail] = useState("");
@@ -298,46 +345,87 @@ function Campaign({
       editRules(undefined);
       stage([]);
       ask(false);
+      afterSave.current?.();
+      afterSave.current = undefined;
     } catch (e) {
       fail(String(e));
     }
   };
   const id = slotId(x, data.account);
   const bound = settings.bindings[id] || "";
-  const plan = launchProfile(x, settings, data);
+  const plan = once ?? launchProfile(x, settings, data);
+  const changes = changedMods(plan, map, baseline);
   const saved = fromSave(data.items, x);
   const diff = compareMods(x, plan, map);
+  const missingDeps = Array.from(
+    new Set(
+      plan.ids
+        .flatMap((key) => settings.dependencies[key] || [])
+        .filter((id) => !plan.ids.includes(id))
+        .map((id) => map.get(id)?.title ?? id),
+    ),
+  );
   const blocked = !!diff.missing || (!!x.empty && !working.estate.trim());
   const label = campaignName(x, settings, data.account);
   const aliasName = settings.aliases?.[id] || "";
   const details = [
     difficulty(x),
     place(x),
+    x.weeks != null ? x.weeks + tr(" 周") : "",
     x.elapsed != null ? duration(x.elapsed) : "",
   ];
-  const planName = x.empty ? settings.active : bound;
+  const planName = once?.name ?? (x.empty ? settings.active : bound);
   const launchLabel = x.empty
     ? tr("开始新战役")
     : diff.unchanged
       ? tr("继续游戏")
       : tr("应用方案并启动");
-  const summary = x.empty
-    ? draft
-      ? openingSummary(draft)
-      : tr("游戏默认开局 · 更改后自动暂存到本槽。")
-    : diff.unchanged
-      ? tr("与存档的模组及顺序一致")
-      : diff.reordered
-        ? tr("模组相同，加载顺序将改变")
-        : tr("新增 ") +
-          diff.added +
-          tr(" 项 · 停用 ") +
-          diff.removed +
-          tr(" 项");
-  const content = tab === "存档模组" && !x.empty;
-  const tabNames = x.empty
-    ? ["启动设置", "游戏规则", "备份记录"]
-    : ["启动设置", "游戏规则", "存档模组", "存档修改", "备份记录"];
+  const summary = diff.missing
+    ? tr("有 ") + diff.missing + tr(" 项模组未匹配，请补齐或更换方案")
+    : x.empty
+      ? draft
+        ? openingSummary(draft)
+        : tr("游戏默认开局 · 更改后自动暂存到本槽。")
+      : diff.unchanged
+        ? tr("与存档的模组及顺序一致")
+        : diff.reordered
+          ? tr("模组相同，加载顺序将改变")
+          : tr("新增 ") +
+            diff.added +
+            tr(" 项 · 停用 ") +
+            diff.removed +
+            tr(" 项");
+  const tabNames = x.recovery
+    ? ["备份恢复"]
+    : x.empty
+      ? [
+          "开局设置",
+          "模组与 DLC",
+          "游戏规则",
+          ...(x.backups.length ? ["备份恢复"] : []),
+        ]
+      : ["战役概览", "模组配置", "游戏规则", "存档修改", "备份恢复"];
+  const openTab = (next: string, target?: string) => {
+    if (target)
+      requestAnimationFrame(() =>
+        document
+          .querySelector(".campaignContent " + target)
+          ?.scrollIntoView({ block: "start" }),
+      );
+    if (tab === next) return;
+    if (
+      tab === "存档修改" ||
+      next === "存档修改" ||
+      (next === "备份恢复" && pending)
+    )
+      guard.go(() => show(next));
+    else show(next);
+  };
+  const batchDlc = (all: boolean) => {
+    const selected = selectDlc(data.installedDlc ?? [], working.mode, all);
+    if (x.empty) saveRules({ ...working, dlc: selected });
+    else stage(selected.filter((id) => !working.dlc.includes(id)));
+  };
   return (
     <article
       className={
@@ -346,16 +434,25 @@ function Campaign({
       }
     >
       <div className="estateArt">
-        {!x.empty && !x.error && (
-          <button
-            className="removeCampaign"
-            disabled={busy}
-            onClick={() => remove(x)}
-          >
-            <Trash2 />
-            {tr("删除战役")}
-          </button>
-        )}
+        <RegisterChanges
+          guard={guard}
+          changes={
+            pending
+              ? {
+                  description: tr("战役规则或 DLC 有未保存的更改。"),
+                  review: (done) => {
+                    afterSave.current = done;
+                    fail("");
+                    ask(true);
+                  },
+                  discard: () => {
+                    stage([]);
+                    editRules(undefined);
+                  },
+                }
+              : null
+          }
+        />
         <div className="estateHeading">
           <Source slot={x} />
           <div className="flex">
@@ -411,25 +508,25 @@ function Campaign({
                 key={t}
                 aria-pressed={t === tab}
                 disabled={busy}
-                onClick={() => show(t)}
+                onClick={() => openTab(t)}
               >
                 {tr(t)}
-                {(t === "存档模组" || t === "备份记录") && (
-                  <small>
-                    {t === "存档模组" ? x.mods.length : x.backups.length}
-                  </small>
+                {t === "备份恢复" && !!x.backups.length && (
+                  <small>{x.backups.length}</small>
                 )}
               </button>
             ))}
-            {x.empty && draft && (
+            {x.empty && tab === "开局设置" && (
               <button
                 className="resetOpening"
                 title={tr("重置本槽的庄园名、难度、老路、设施、规则与 DLC")}
                 disabled={busy}
-                onClick={() => saveRules()}
+                onClick={() =>
+                  saveRules(draft ? undefined : newRules(data.installedDlc))
+                }
               >
                 <RotateCcw />
-                {tr("使用游戏默认")}
+                {draft ? tr("使用游戏默认") : tr("恢复全选 DLC")}
               </button>
             )}
           </div>
@@ -441,7 +538,7 @@ function Campaign({
                   : tr("保存游戏规则？")
               }
               close={() => {
-                if (!busy) ask(false);
+                if (!busy) cancelSave();
               }}
             >
               <p>
@@ -461,7 +558,7 @@ function Campaign({
               </p>
               {error && <p className="warning">{error}</p>}
               <div className="dialogFoot flex">
-                <button disabled={busy} onClick={() => ask(false)}>
+                <button disabled={busy} onClick={cancelSave}>
                   {tr("取消")}
                 </button>
                 <button className="primary" disabled={busy} onClick={commit}>
@@ -472,6 +569,8 @@ function Campaign({
           )}
           {tab === "存档修改" && !pending ? (
             <SaveEditor
+              key={x.token}
+              guard={guard}
               account={data.account}
               slot={x}
               busy={busy}
@@ -479,11 +578,88 @@ function Campaign({
             />
           ) : (
             <>
-              <div className="campaignContent" key={tab}>
+              <div
+                className="campaignContent"
+                key={tab}
+                inert={checking || undefined}
+              >
+                {(tab === "战役概览" ||
+                  tab === "模组配置" ||
+                  tab === "开局设置") && (
+                  <>
+                    <WorkshopLinks
+                      profile={plan}
+                      d={data}
+                      retry={busy || pending ? undefined : retry}
+                    />
+                    {!!changes.length && (
+                      <details className="modUpdates">
+                        <summary>
+                          {translate(
+                            "上次启动后有变动的模组",
+                            "Mods changed since last launch",
+                          )}{" "}
+                          · {changes.length}
+                        </summary>
+                        {changes.map((c, i) => (
+                          <div key={i}>{c}</div>
+                        ))}
+                      </details>
+                    )}
+                  </>
+                )}
                 {tab === "存档修改" && (
                   <p>{tr("请先保存或取消待处理的战役设置，再修改存档。")}</p>
                 )}
-                {tab === "存档修改" ? null : tab === "游戏规则" ? (
+                {tab === "战役概览" ? (
+                  <CampaignOverview
+                    {...{ x, plan, bound, summary, last, diagnose }}
+                    edited={settings.active}
+                    link={link}
+                    missing={missingDeps}
+                    once={!!once}
+                    warning={blocked || !diff.unchanged}
+                    open={openTab}
+                  />
+                ) : tab === "开局设置" ? (
+                  <>
+                    <fieldset className="rulesField" disabled={busy}>
+                      <Opening
+                        installed={data.installedDlc || []}
+                        r={working}
+                        set={changeRules}
+                      />
+                    </fieldset>
+                    <button
+                      className="overviewLine"
+                      onClick={() => openTab("模组与 DLC")}
+                    >
+                      <Archive />
+                      <span>{tr("开局方案")}</span>
+                      <b>
+                        {plan.name} · {plan.ids.length}
+                        {tr(" 个模组")}
+                      </b>
+                      <ChevronRight />
+                    </button>
+                    <button
+                      className="overviewLine"
+                      onClick={() => openTab("模组与 DLC")}
+                    >
+                      <ShieldCheck />
+                      <span>DLC</span>
+                      <b>
+                        {draft
+                          ? draft.dlc.length +
+                            " / " +
+                            (data.installedDlc?.length ?? 0)
+                          : tr("使用游戏默认")}
+                      </b>
+                      <ChevronRight />
+                    </button>
+                    <StartingProviders plan={plan} map={map} />
+                  </>
+                ) : tab === "存档修改" ? null : tab === "游戏规则" ? (
                   !x.empty && (!x.rules || !modes[x.rules.mode]) ? (
                     <p className="warning">
                       {tr("无法安全读取该战役的规则，已禁用编辑。")}
@@ -493,8 +669,19 @@ function Campaign({
                       <GameRules r={working} set={changeRules} />
                     </fieldset>
                   )
-                ) : tab === "备份记录" ? (
+                ) : tab === "备份恢复" ? (
                   <>
+                    {x.recovery && (
+                      <p className="warning">
+                        {x.recovery === "opening"
+                          ? tr(
+                              "游戏未完成建档。可恢复以前的备份，或先备份并清空此槽，再重新开局。",
+                            )
+                          : tr(
+                              "无法识别战役文件。仅允许整槽备份、清空和恢复。",
+                            )}
+                      </p>
+                    )}
                     <div className="flex">
                       <h3>{tr("本机备份")}</h3>
                       <button
@@ -515,7 +702,16 @@ function Campaign({
                         <div>
                           {new Date(b.key).toLocaleString(language())}
                           <small>
-                            {b.estate}　·　{b.mods.length} {tr("个模组")}
+                            {b.kind &&
+                              tr(
+                                b.kind === "manual"
+                                  ? "手动备份"
+                                  : b.kind === "automatic"
+                                    ? "自动备份"
+                                    : "保护备份",
+                              )}{" "}
+                            {b.recovery ? tr("待恢复存档") : b.estate}　·　
+                            {b.mods.length} {tr("个模组")}
                           </small>
                         </div>
                         <button
@@ -527,78 +723,86 @@ function Campaign({
                         </button>
                       </div>
                     ))}
-                  </>
-                ) : content ? (
-                  <>
-                    <div className="flex">
-                      <h3>{tr("上次加载顺序")}</h3>
-                      <button
-                        className="push"
-                        onClick={() => extract(saved, false)}
-                      >
-                        {tr("从存档提取方案")}
-                      </button>
-                    </div>
-                    {!x.mods.length && <p>{tr("该存档没有启用模组。")}</p>}
-                    {x.mods.map((z, i) => {
-                      const mod = data.items.find(
-                        (m) =>
-                          m.launch.source === z.source &&
-                          m.launch.name === z.name,
-                      );
-                      return (
-                        <div className="archiveRow flex" key={i}>
-                          <small>{number(i)}</small>
-                          {mod && (
-                            <div className="thumb">
-                              <Picture m={mod} />
-                            </div>
-                          )}
-                          <span>{mod?.title || z.name}</span>
-                          <small className="push">
-                            {mod
-                              ? mod.steam
-                                ? tr("工坊")
-                                : tr("本地")
-                              : tr("未匹配")}
-                          </small>
-                        </div>
-                      );
-                    })}
+                    {!x.empty && (
+                      <div className="dangerRow flex">
+                        <strong>{tr("危险操作")}</strong>
+                        <button
+                          className="removeCampaign push"
+                          disabled={busy || pending}
+                          onClick={() => remove(x)}
+                        >
+                          <Trash2 />
+                          {x.recovery ? tr("备份并清空") : tr("删除战役")}
+                        </button>
+                      </div>
+                    )}
                   </>
                 ) : (
                   <>
-                    {x.empty && (
-                      <fieldset className="rulesField" disabled={busy}>
-                        <Opening
-                          installed={data.installedDlc || []}
-                          r={working}
-                          set={changeRules}
-                        />
-                      </fieldset>
+                    {!x.empty && (
+                      <div className="contextNote">
+                        {tr("当前编辑方案")} · {settings.active}　
+                        {tr("关联方案")} · {bound || tr("沿用存档模组")}
+                      </div>
                     )}
                     <label className="planField">
-                      <span>{x.empty ? tr("开局方案") : tr("关联方案")}</span>
+                      <span>{x.empty ? tr("开局方案") : tr("启动方案")}</span>
                       <Dropdown
-                        label={x.empty ? tr("开局方案") : tr("关联方案")}
-                        value={planName}
-                        onChange={bind}
+                        label={x.empty ? tr("开局方案") : tr("启动方案")}
+                        disabled={busy}
+                        value={
+                          "plan:" +
+                          (once && !settings.profiles.includes(once)
+                            ? ""
+                            : planName)
+                        }
+                        onChange={(value) => {
+                          const name = value.slice(5);
+                          if (x.empty) bind(name);
+                          else
+                            choosePlan(
+                              settings.profiles.find((p) => p.name === name) ??
+                                saved,
+                            );
+                        }}
                         options={[
                           ...(x.empty
                             ? []
-                            : [
-                                {
-                                  value: "",
-                                  label: tr("沿用存档模组 · 不关联"),
-                                },
-                              ]),
+                            : [{ value: "plan:", label: tr("沿用存档模组") }]),
                           ...settings.profiles.map((p) => ({
-                            value: p.name,
+                            value: "plan:" + p.name,
                             label: p.name + " · " + p.ids.length + tr(" 项"),
                           })),
                         ]}
                       />
                     </label>
+                    {once && (
+                      <div className="scopeBox">
+                        <label>
+                          <input
+                            type="radio"
+                            checked={!link}
+                            onChange={() => setLink(false)}
+                          />
+                          {tr("仅本次使用")}
+                        </label>
+                        <label>
+                          <input
+                            type="radio"
+                            checked={link}
+                            onChange={() => setLink(true)}
+                          />
+                          {settings.profiles.includes(once)
+                            ? tr("启动时关联此方案")
+                            : tr("启动时解除关联")}
+                        </label>
+                        <small>
+                          {tr(
+                            "仅本次使用会保留原关联，游戏仍可能保存新的模组列表。",
+                          )}
+                        </small>
+                      </div>
+                    )}
                     <div
                       className={
                         "planStatus flex " +
@@ -619,6 +823,7 @@ function Campaign({
                         : summary}
                     </div>
                     <DlcPanel
+                      all={batchDlc}
                       data={data}
                       fresh={!!x.empty}
                       rules={rules}
@@ -627,40 +832,36 @@ function Campaign({
                       toggle={toggleDlc}
                     />
                     <div className="loadoutHeading flex">
-                      <strong>
-                        {tr("本次启用")}　{plan.ids.length} {tr("项")}
-                      </strong>
+                      {!x.empty && (
+                        <button
+                          className="flat"
+                          onClick={() => extract(saved, false)}
+                        >
+                          {tr("从存档提取方案")}
+                        </button>
+                      )}
                       <button
                         className="flat push"
                         onClick={() =>
-                          planName ? edit(planName) : extract(saved, true)
+                          settings.profiles.includes(plan)
+                            ? edit(plan.name)
+                            : extract(saved, true)
                         }
                       >
-                        {planName ? tr("编辑方案") : tr("提取并编辑")}
+                        {settings.profiles.includes(plan)
+                          ? tr("编辑方案")
+                          : tr("提取并编辑")}
                         <ChevronRight />
                       </button>
                     </div>
-                    <div className="loadoutArt">
-                      {plan.ids.slice(0, 6).map((id) => {
-                        const m = map.get(id);
-                        return (
-                          m && (
-                            <div key={id} className="thumb" title={m.title}>
-                              <Picture m={m} />
-                            </div>
-                          )
-                        );
-                      })}
-                      {plan.ids.length > 6 && (
-                        <span>+{plan.ids.length - 6}</span>
-                      )}
-                      {!plan.ids.length && <small>{tr("未启用模组")}</small>}
-                    </div>
+                    <ModChanges {...{ x, plan, map, visit }} />
                   </>
                 )}
               </div>
               <div className="launchBar flex">
-                {pending ? (
+                {x.recovery ? (
+                  <span>{tr("待恢复存档")}</span>
+                ) : pending ? (
                   <>
                     <span>
                       <Flame />
@@ -669,7 +870,6 @@ function Campaign({
                       {additions.length
                         ? tr("待添加 ") + additions.length + tr(" 项 DLC")
                         : ""}{" "}
-                      {tr("· 切换战役将取消")}
                     </span>
                     <button
                       className="flat push"
@@ -700,17 +900,31 @@ function Campaign({
                         ? !working.estate.trim()
                           ? tr("请填写庄园名称")
                           : draft
-                            ? tr("本次开局 · ") + tr(modes[working.mode])
+                            ? tr(modes[working.mode]) +
+                              " · " +
+                              plan.ids.length +
+                              tr(" 个模组") +
+                              " · " +
+                              draft.dlc.length +
+                              tr(" 项 DLC") +
+                              " · " +
+                              (working.skipRoad
+                                ? tr("跳过老路")
+                                : tr("正常走老路"))
                             : tr("空槽 ") + number(x.index)
-                        : tr("启动前自动备份")}
+                        : once
+                          ? (link ? tr("启动方案") : tr("仅本次使用")) +
+                            " · " +
+                            once.name
+                          : tr("启动前自动备份")}
                     </span>
                     <button
                       className="primary launch push"
-                      disabled={busy || blocked}
+                      disabled={busy || (!!x.empty && !working.estate.trim())}
                       onClick={() => start(plan)}
                     >
                       <Play fill="currentColor" />
-                      {launchLabel}
+                      {checking ? tr("正在检查…") : launchLabel}
                     </button>
                   </>
                 )}

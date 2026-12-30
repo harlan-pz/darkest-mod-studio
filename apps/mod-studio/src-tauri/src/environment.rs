@@ -76,7 +76,9 @@ fn values<'a>(text: &'a str, key: &'a str) -> impl Iterator<Item = PathBuf> + 'a
         if !fields.next()?.eq_ignore_ascii_case(key) {
             return None;
         }
-        Some(PathBuf::from(fields.nth(1)?.replace(r"\\", r"\")))
+        Some(PathBuf::from(
+            fields.nth(1)?.replace(r"\\", r"\").replace('/', r"\"),
+        ))
     })
 }
 fn valid(game: &Path) -> bool {
@@ -142,6 +144,66 @@ fn resolve(roots: &[PathBuf], pref: &Path) -> Option<(PathBuf, bool)> {
     }
     automatic(roots).map(|g| (g, false))
 }
+fn find_workshop(steamapps: &Path, roots: &[PathBuf]) -> PathBuf {
+    let path = |root: &Path| root.join("workshop").join("content").join("262060");
+    let standard = path(steamapps);
+    if standard.is_dir() {
+        return standard;
+    }
+    roots
+        .iter()
+        .map(|p| path(p))
+        .find(|p| p.is_dir())
+        .unwrap_or(standard)
+}
+
+// Steam can keep downloaded files from another account or a manual download.
+// Only trust a complete subscription cache in the current client's format.
+fn subscriptions(text: &str) -> Option<BTreeSet<String>> {
+    let mut lines = text.lines().map(str::trim).filter(|s| !s.is_empty());
+    if lines.next()? != "\"subscribedfiles\"" || lines.next()? != "{" {
+        return None;
+    }
+    let mut ids = BTreeSet::new();
+    let mut app = false;
+    let mut id = None;
+    let mut disabled = false;
+    let mut depth = 1;
+    for line in lines {
+        match line {
+            "{" if depth == 1 => depth = 2,
+            "}" if depth == 2 => {
+                let item = id.take()?;
+                if !disabled {
+                    ids.insert(item);
+                }
+                disabled = false;
+                depth = 1;
+            }
+            "}" if depth == 1 && app => return Some(ids),
+            "{" | "}" => return None,
+            _ => {
+                let mut fields = line.split('"').skip(1);
+                match fields.next()? {
+                    "appid" => app = fields.nth(1)? == "262060",
+                    "publishedfileid" if depth == 2 => {
+                        id = Some(fields.nth(1)?.parse::<u64>().ok()?.to_string());
+                    }
+                    "disabled_locally" if depth == 2 => disabled = fields.nth(1)? == "1",
+                    _ => {}
+                }
+            }
+        }
+    }
+    None
+}
+
+pub fn active_subscriptions(l: &Locations) -> Option<BTreeSet<String>> {
+    let account = l.steam.parent()?.parent()?;
+    let cache = account.join("ugc").join("262060_subscriptions.vdf");
+    subscriptions(&fs::read_to_string(cache).ok()?)
+}
+
 pub fn locations() -> Result<Locations, String> {
     let (steam, running, account) = steam_info();
     let client = steam.is_absolute() && steam.join("steam.exe").is_file();
@@ -154,20 +216,8 @@ pub fn locations() -> Result<Locations, String> {
     } else {
         "在 Steam 游戏库中没有找到完整的《暗黑地牢 1》。请检查安装进度，或选择游戏目录。"
     })?;
-    let standard = game
-        .parent()
-        .and_then(Path::parent)
-        .ok_or("游戏路径无效")?
-        .join("workshop/content/262060");
-    let workshop = if standard.is_dir() {
-        standard
-    } else {
-        roots
-            .iter()
-            .map(|p| p.join("workshop/content/262060"))
-            .find(|p| p.is_dir())
-            .unwrap_or(standard)
-    };
+    let steamapps = game.parent().and_then(Path::parent).ok_or("游戏路径无效")?;
+    let workshop = find_workshop(steamapps, &roots);
     Ok(Locations {
         game,
         manual,
@@ -252,6 +302,46 @@ mod tests {
         let game = automatic(&libraries(&steam_info().0)).expect("game not detected");
         assert!(valid(&game));
         println!("Steam library auto-detection: {}", game.display());
+    }
+    #[test]
+    fn subscriptions_exclude_disabled_items_and_ignore_incomplete_caches() {
+        let text = r#""subscribedfiles"
+        {
+            "appid" "262060"
+            "0"
+            {
+                "publishedfileid" "1689234891"
+                "disabled_locally" "0"
+            }
+            "1"
+            {
+                "disabled_locally" "1"
+                "publishedfileid" "911382213"
+            }
+        }"#;
+        assert_eq!(
+            subscriptions(text).unwrap(),
+            BTreeSet::from(["1689234891".into()])
+        );
+        assert!(subscriptions(text.trim_end_matches('}')).is_none());
+        assert!(subscriptions(&text.replace("262060", "999")).is_none());
+    }
+    #[test]
+    fn explorer_workshop_paths_in_same_and_other_libraries() {
+        let tmp = std::env::temp_dir().join(format!("studio-workshop-{}", std::process::id()));
+        let apps = tmp.join(r"库 A\steamapps");
+        let other = tmp.join(r"库 B\steamapps");
+        let roots = [other.clone(), apps.clone()];
+        for root in [&other, &apps] {
+            let expected = root.join(r"workshop\content\262060");
+            fs::create_dir_all(&expected).unwrap();
+            // Path equality accepts mixed separators, but Explorer needs the literal argument.
+            assert_eq!(
+                find_workshop(&apps, &roots).as_os_str(),
+                expected.as_os_str()
+            );
+        }
+        fs::remove_dir_all(tmp).unwrap();
     }
     #[test]
     fn secondary_library_unicode_override_and_moved_game() {

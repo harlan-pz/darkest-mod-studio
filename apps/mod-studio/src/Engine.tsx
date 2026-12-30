@@ -15,6 +15,7 @@ import { tr } from "./i18n";
 import "./engine.css";
 
 type Status = {
+  previous?: boolean;
   installed: boolean;
   compatible: boolean;
   valid: boolean;
@@ -148,6 +149,13 @@ export function Engine({ busy, setBusy }: Props) {
               )}
             </div>
           </div>
+          {info?.previous && (
+            <p>
+              {tr(
+                "当前版本可继续使用。要核对实际挂载列表，请先卸载旧版，再安装内置新版。",
+              )}
+            </p>
+          )}
           {(warning || note) && (
             <div role="status" className={warning ? "dmeWarn" : "dmeOk"}>
               {warning ? <AlertTriangle /> : <CheckCircle2 />}

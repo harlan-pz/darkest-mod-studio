@@ -1208,6 +1208,36 @@ dialog section > .flex:first-child {
   justify-content: end;
   margin-top: 24px;
 }
+.launchChecks {
+  max-height: min(42vh, 400px);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.55;
+  padding-right: 6px;
+}
+.launchChecks > div {
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.launchChecks strong {
+  color: var(--gold);
+  margin-right: 10px;
+}
+.launchChecks .blocking strong {
+  color: #ffac98;
+}
+.launchChecks small {
+  display: block;
+  color: #c6c6ce;
+  font-size: 12px;
+}
+.launchChecks button {
+  margin-top: 8px;
+}
+.checkOK {
+  color: var(--green);
+}
 dialog:has(.fullImage) {
   width: 80vw;
   max-width: 1050px;

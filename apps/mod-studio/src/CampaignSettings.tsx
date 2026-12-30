@@ -134,6 +134,7 @@ export function GameRules({ r, set }: PanelProps) {
         </small>
       </div>
       <div className="ruleGrid">{options(general)}</div>
+      <h3>{tr("高级规则")}</h3>
       <div className="ruleMaster">
         <Switch
           label={tr("极暗地牢默认")}
@@ -149,8 +150,10 @@ export function GameRules({ r, set }: PanelProps) {
               : tr("恢复默认会重置以下选项。")}
         </small>
       </div>
+      <h3>{tr("战斗规则")}</h3>
+      <div className="ruleGrid">{options(advanced, locked)}</div>
+      <h3>{tr("城镇规则")}</h3>
       <div className="ruleGrid">
-        {options(advanced, locked)}
         <label>
           {tr("城镇事件")}
           <Dropdown

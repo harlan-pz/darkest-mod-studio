@@ -2,23 +2,31 @@
 
 [MIT](LICENSE) · [Code signing policy](SIGNING.md) · [Privacy](SIGNING.md#privacy-policy) · [Windows builds](https://github.com/harlan-pz/darkest-mod-studio/actions/workflows/windows.yml)
 
-简体中文 · [English](README.en.md)　|　[下载 v0.1.1 · Windows x64](https://github.com/harlan-pz/darkest-mod-studio/releases/tag/v0.1.1) · [发布记录](https://github.com/harlan-pz/darkest-mod-studio/releases)
+简体中文 · [English](README.en.md)　|　[下载 v0.1.6 · Windows x64](https://github.com/harlan-pz/darkest-mod-studio/releases/tag/v0.1.6) · [发布记录](https://github.com/harlan-pz/darkest-mod-studio/releases)
 
 为《暗黑地牢 1》Steam 版制作的非官方桌面启动器。把常用的几十个模组排好顺序，保存成一套方案。下次开局只需选中方案和空槽，已有战役也可以各用一套模组。
 
 ![战役大厅，左侧选存档，右侧查看方案、难度、DLC 和启动选项](docs/screenshots/campaigns-zh.png)
 
-> 截图来自启动器界面，使用虚构的战役、模组及示例图标。游戏、DLC 和模组需自行安装。
+> 截图来自启动器界面，使用虚构的战役、模组及示例图标。游戏、DLC 和模组需自行安装。 以下截图取自早期版本，部分按钮位置已调整。
 
 ## 下载与更新
 
-在 [v0.1.1 发布页](https://github.com/harlan-pz/darkest-mod-studio/releases/tag/v0.1.1) 的 **Assets** 下下载 [Darkest-Mod-Studio-0.1.1-x64-setup.exe](https://github.com/harlan-pz/darkest-mod-studio/releases/download/v0.1.1/Darkest-Mod-Studio-0.1.1-x64-setup.exe)。本版**未签名**，Windows 可能会提示发布者未知。要核对下载是否完整，在下载目录打开 PowerShell，运行以下命令，将结果与 [SHA256SUMS.txt](https://github.com/harlan-pz/darkest-mod-studio/releases/download/v0.1.1/SHA256SUMS.txt) 比较。校验值不能证明发布者身份。
+在 [v0.1.6 发布页](https://github.com/harlan-pz/darkest-mod-studio/releases/tag/v0.1.6) 的 **Assets** 下下载 [Darkest-Mod-Studio-0.1.6-x64-setup.exe](https://github.com/harlan-pz/darkest-mod-studio/releases/download/v0.1.6/Darkest-Mod-Studio-0.1.6-x64-setup.exe)。本版**未签名**，Windows 可能会提示发布者未知。要核对下载是否完整，在下载目录打开 PowerShell，运行以下命令，将结果与 [SHA256SUMS.txt](https://github.com/harlan-pz/darkest-mod-studio/releases/download/v0.1.6/SHA256SUMS.txt) 比较。校验值不能证明发布者身份。
 
 ```powershell
-Get-FileHash .\Darkest-Mod-Studio-0.1.1-x64-setup.exe -Algorithm SHA256
+Get-FileHash .\Darkest-Mod-Studio-0.1.6-x64-setup.exe -Algorithm SHA256
 ```
 
 **旧档读不出来？** 0.1.1 修复了部分战役含子目录时无法读取的问题。保留 `backup`、`plot_crimson_court_1`、`plot_crimson_court_2` 等目录，等 Steam 云同步完成后点击 **重新扫描**。启动器从槽位根目录识别当前战役，整槽备份和恢复会保留子目录。如果只剩自动备份，启动器不会把它当作当前战役或允许在该槽新建战役。
+
+## 0.1.6 使用提示
+
+- 也可以下载 [免安装版](https://github.com/harlan-pz/darkest-mod-studio/releases/download/v0.1.6/Darkest-Mod-Studio-0.1.6.exe)。两种版本共用本机配置。升级前退出旧版，新版首次扫描会将旧配置备份到 `%LOCALAPPDATA%\DarkestModStudio\upgrades\before-0.1.6`。
+- 所有启动都在战役大厅最后确认。新战役默认选中当前难度可用的已安装 DLC。自定义开局通过 Steam 的存储接口写入空槽。请先登录 Steam 并等待同步完成。
+- **智能排序** 可以预览优先级、锁定位置、调整补丁规则。排序建议不能保证模组兼容。**导出** 默认仅分享启用项，可改为完整库排序。支持排序 JSON、轻量整合包、完整离线整合包。只分享获准分发的文件，谨慎安装包含脚本的模组。
+- 缺失的工坊模组可从大厅或方案页打开订阅，下载完成后重新扫描。启动前检查工坊就绪状态并提示模组变动。**启动诊断** 可以核对清单、存档和日志，导出报告。实际挂载核对需要 DME 1.0.3。分享前请检查日志内容。
+
 
 ## 第一次开局
 
@@ -27,7 +35,7 @@ Get-FileHash .\Darkest-Mod-Studio-0.1.1-x64-setup.exe -Algorithm SHA256
 3. 打开 **预设方案 → 新建方案**，点击 **编辑模组**。在模组库筛选后按 **Ctrl+A** 选中结果，右键批量启用。拖动整行调整优先级，排在上面的模组优先。
 4. 回到 **战役大厅 → 新建战役**，选择一个 Steam 空槽，核对开局方案。可填写庄园名、选择难度和 DLC，再确认启动。
 
-继续旧档时，未关联方案的战役默认沿用存档记录的模组与顺序。要改用另一套配置，在 **启动设置** 中选择关联方案，先检查将要增加或停用的模组。
+继续旧档时，未关联方案的战役默认沿用存档记录的模组与顺序。要改用另一套配置，在 **模组配置** 中选择关联方案，先检查将要增加或停用的模组。
 
 ## 管理模组和预设
 
@@ -54,7 +62,7 @@ Get-FileHash .\Darkest-Mod-Studio-0.1.1-x64-setup.exe -Algorithm SHA256
 
 查看图鉴无需安装 DME。左侧还可打开 **饰品图鉴**、**怪物图鉴** 和 **Boss 图鉴**。
 
-要在游戏中使用随机词条，请先退出游戏、备份战役，确认是 Steam Windows x64 Build `27064903`。在 **引擎扩展 → 一键安装 DME** 安装随启动器提供的 [DME 1.0.1](packages/dme/)，这一步会备份并替换游戏目录的 `SDL2.dll`。再按 [Random Trinkets 1.0.2 安装说明](mods/RandomTrinkets/) 单独安装模组，重新扫描并加入战役方案。已有词条的战役请保持模组启用。同名饰品出现多组候选时，请到炼金工坊按位置核对。
+要在游戏中使用随机词条，请先退出游戏、备份战役，确认是 Steam Windows x64 Build `27064903`。在 **引擎扩展 → 一键安装 DME** 安装随启动器提供的 [DME 1.0.3](packages/dme/)，这一步会备份并替换游戏目录的 `SDL2.dll`。再按 [Random Trinkets 1.0.2 安装说明](mods/RandomTrinkets/) 单独安装模组，重新扫描并加入战役方案。已有词条的战役请保持模组启用。同名饰品出现多组候选时，请到炼金工坊按位置核对。
 
 ## 战役与存档
 

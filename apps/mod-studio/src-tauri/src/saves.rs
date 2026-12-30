@@ -184,8 +184,39 @@ pub fn describe(dir: &Path) -> Result<Value, String> {
         return Ok(json!({"token":"empty","empty":true,"mods":[]}));
     }
     let token = fingerprint(dir)?;
-    let mut meta = read_dson(&fs::read(dir.join("persist.game.json")).map_err(err)?)
-        .ok_or("无法识别存档版本")?;
+    let bytes = match fs::read(dir.join("persist.game.json")) {
+        Ok(bytes) => bytes,
+        Err(e)
+            if e.kind() == std::io::ErrorKind::NotFound
+                && [
+                    "roster",
+                    "estate",
+                    "raid",
+                    "map",
+                    "upgrades",
+                    "loading_screen",
+                    "progression",
+                ]
+                .iter()
+                .any(|key| dir.join(format!("persist.{key}.json")).is_file()) =>
+        {
+            Vec::new()
+        }
+        Err(e) => return Err(err(e)),
+    };
+    let mut meta = read_dson(&bytes).unwrap_or_else(|| {
+        // An interrupted opening has no trustworthy applied mod list. Preserve
+        // the whole slot for recovery, never treat it as a normal empty loadout.
+        let v =
+            serde_json::from_slice::<Value>(bytes.strip_prefix(&[239, 187, 191]).unwrap_or(&bytes))
+                .unwrap_or_default();
+        let data = &v["data"];
+        let opening =
+            v["version"] == 2 && data["estatename"].is_string() && data["inraid"].is_boolean();
+        json!({"recovery": if opening {"opening"} else {"unknown"},
+            "estate":if opening {data["estatename"].as_str()} else {None},
+            "mode":data["game_mode"].as_str(),"mods":[]})
+    });
     meta["token"] = json!(token);
     Ok(meta)
 }
@@ -203,7 +234,12 @@ fn copies(loc: &Locations, index: usize) -> Vec<Value> {
         .flatten()
     {
         if let Ok(key) = f.file_name().to_string_lossy().parse::<u64>() {
-            if let Some(mut meta) = catalog::json_file(&f.path().join("manifest.json")) {
+            if f.file_name().to_str() != Some(key.to_string().as_str()) {
+                continue;
+            }
+            if let Some(mut meta) =
+                catalog::json_file(&f.path().join("manifest.json")).filter(Value::is_object)
+            {
                 meta["key"] = json!(key);
                 all.push(meta)
             }
@@ -212,18 +248,34 @@ fn copies(loc: &Locations, index: usize) -> Vec<Value> {
     all.sort_by_key(|v| std::cmp::Reverse(v["key"].as_u64()));
     all
 }
-pub fn list(loc: &Locations) -> Vec<Value> {
-    let mut all = vec![];
-    for i in 0..9 {
-        if let Ok(dir) = slot(loc, i) {
-            let mut v = describe(&dir).unwrap_or_else(|e| json!({"error":e,"token":"","mods":[]}));
-            v["index"] = json!(i);
-            v["steam"] = json!(true);
-            v["backups"] = json!(copies(loc, i));
-            all.push(v);
-        }
+fn weeks(dir: &Path) -> Option<usize> {
+    let path = dir.join("persist.campaign_log.json");
+    plain(&path).ok()?;
+    if fs::metadata(&path).ok()?.len() > 16_000_000 {
+        return None;
     }
-    all
+    let bytes = fs::read(path).ok()?;
+    let fields = campaign::fields(&bytes)?;
+    let f = fields.iter().find(|f| f.key == "total_weeks")?;
+    let start = (f.payload + 3) & !3;
+    (start + 4 == f.stop)
+        .then(|| number(&bytes, start))
+        .flatten()
+        .filter(|n| *n < 1_000_000)
+}
+pub fn summary(loc: &Locations, i: usize) -> Option<Value> {
+    let dir = slot(loc, i).ok()?;
+    let mut v = describe(&dir).unwrap_or_else(|e| json!({"error":e,"token":"","mods":[]}));
+    v["index"] = json!(i);
+    v["steam"] = json!(true);
+    v["backups"] = json!(copies(loc, i));
+    if v["estate"].is_string() && v["recovery"].is_null() {
+        v["weeks"] = json!(weeks(&dir));
+    }
+    Some(v)
+}
+pub fn list(loc: &Locations) -> Vec<Value> {
+    (0..9).filter_map(|i| summary(loc, i)).collect()
 }
 fn copy_contents(src: &Path, dst: &Path) -> Result<(), String> {
     for entry in contents(src)? {
@@ -244,8 +296,87 @@ pub fn verify(dir: &Path, token: &str) -> Result<Value, String> {
     Ok(meta)
 }
 pub fn backup(loc: &Locations, i: usize, token: &str) -> Result<u64, String> {
+    save_copy(loc, i, token, "manual")
+}
+pub fn automatic(loc: &Locations, i: usize, token: &str) -> Result<u64, String> {
+    let key = save_copy(loc, i, token, "automatic")?;
+    if let Some(keep @ (5 | 10 | 20 | 50)) =
+        catalog::json_file(&loc.home.join("studio.json")).and_then(|v| v["autoBackups"].as_u64())
+    {
+        // Retention is opt-in. Cleanup failure must not invalidate the new backup.
+        let _ = prune(loc, i, keep as usize, key);
+    }
+    Ok(key)
+}
+fn prune(loc: &Locations, i: usize, keep: usize, newest: u64) -> Result<(), String> {
+    let base = archive(loc, i);
+    for dir in base.ancestors().take(4) {
+        plain(dir)?;
+    }
+    let mut count = 0;
+    for meta in copies(loc, i) {
+        if meta["kind"] != "automatic" || !meta["recovery"].is_null() {
+            continue;
+        }
+        let Some(key) = meta["key"].as_u64() else {
+            continue;
+        };
+        if key > newest {
+            continue;
+        }
+        let dst = base.join(key.to_string());
+        let manifest = dst.join("manifest.json");
+        let data = dst.join("data");
+        if plain(&dst).is_err() || plain(&manifest).is_err() || plain(&data).is_err() {
+            continue;
+        }
+        let Some(token) = meta["token"].as_str() else {
+            continue;
+        };
+        if count == 0 && key != newest {
+            return Ok(());
+        }
+        if count < keep {
+            count += 1;
+            continue;
+        }
+        if !fs::read_dir(&dst).map_err(err)?.all(|x| {
+            x.is_ok_and(|f| matches!(f.file_name().to_str(), Some("data" | "manifest.json")))
+        }) {
+            continue;
+        }
+        if !catalog::json_file(&manifest).is_some_and(|current| {
+            current["kind"] == "automatic"
+                && current["recovery"].is_null()
+                && current["token"] == token
+        }) || verify(&data, token).is_err()
+        {
+            continue;
+        }
+        let entries = contents(&data)?;
+        if fingerprint(&data)? != token {
+            continue;
+        }
+        for entry in entries.into_iter().rev() {
+            let file = data.join(entry.name);
+            plain(&file)?;
+            if entry.directory {
+                fs::remove_dir(file)
+            } else {
+                fs::remove_file(file)
+            }
+            .map_err(err)?;
+        }
+        fs::remove_dir(data).map_err(err)?;
+        fs::remove_file(manifest).map_err(err)?;
+        fs::remove_dir(dst).map_err(err)?;
+    }
+    Ok(())
+}
+fn save_copy(loc: &Locations, i: usize, token: &str, kind: &str) -> Result<u64, String> {
     let src = slot(loc, i)?;
-    let meta = verify(&src, token)?;
+    let mut meta = verify(&src, token)?;
+    meta["kind"] = json!(kind);
     if token == "empty" {
         return Err("空槽无需备份".into());
     }
@@ -265,7 +396,7 @@ pub fn backup(loc: &Locations, i: usize, token: &str) -> Result<u64, String> {
 // Never free a slot until a verified, restorable copy exists outside Steam.
 pub fn remove_campaign(loc: &Locations, i: usize, token: &str) -> Result<(), String> {
     let path = slot(loc, i)?;
-    let key = backup(loc, i, token)?;
+    let key = save_copy(loc, i, token, "protected")?;
     let copy = archive(loc, i).join(key.to_string());
     let manifest = catalog::json_file(&copy.join("manifest.json")).ok_or("备份记录无效")?;
     if manifest["token"] != token {
@@ -317,7 +448,7 @@ pub fn replace_slot(
     let path = slot(loc, i)?;
     verify(&path, token)?;
     if token != "empty" {
-        backup(loc, i, token)?;
+        save_copy(loc, i, token, "protected")?;
     }
     let parent = path.parent().ok_or("槽位路径无效")?;
     fs::create_dir_all(parent).map_err(err)?;
@@ -515,6 +646,88 @@ mod tests {
         .unwrap();
         assert!(restore(&loc, 0, &current, key).is_err());
         assert_eq!(fingerprint(&target).unwrap(), current);
+        fs::remove_dir_all(h).unwrap();
+    }
+    #[test]
+    fn interrupted_opening_can_be_archived_cleared_and_restored() {
+        let h = std::env::temp_dir().join(format!("studio-recovery-{}", now()));
+        let loc = Locations {
+            steam: h.join("remote"),
+            home: h.join("studio"),
+            account: 8,
+            ..Default::default()
+        };
+        let p = loc.steam.join("profile_0");
+        fs::create_dir_all(&p).unwrap();
+        let bytes = json!({"version":2,"data":{"estatename":"重试","inraid":true}}).to_string();
+        fs::write(p.join("persist.game.json"), &bytes).unwrap();
+        fs::write(p.join("persist.roster.json"), "partial").unwrap();
+        let meta = describe(&p).unwrap();
+        assert_eq!(meta["recovery"], "opening");
+        assert_eq!(meta["estate"], "重试");
+        remove_campaign(&loc, 0, meta["token"].as_str().unwrap()).unwrap();
+        let key = list(&loc)[0]["backups"][0]["key"].as_u64().unwrap();
+        restore(&loc, 0, "empty", key).unwrap();
+        assert_eq!(describe(&p).unwrap(), meta);
+        fs::write(p.join("persist.game.json"), "{").unwrap();
+        assert_eq!(describe(&p).unwrap()["recovery"], "unknown");
+        assert!(verify(&p, meta["token"].as_str().unwrap()).is_err());
+        fs::remove_file(p.join("persist.game.json")).unwrap();
+        let partial = describe(&p).unwrap();
+        assert_eq!(partial["recovery"], "unknown");
+        assert_ne!(partial["token"], "empty");
+        fs::remove_dir_all(h).unwrap();
+    }
+    #[test]
+    fn retains_protected_manual_and_legacy_copies() {
+        let h = std::env::temp_dir().join(format!("studio-keep-{}", now()));
+        let l = Locations {
+            home: h.join("local"),
+            steam: h.join("remote"),
+            account: 7,
+            ..Default::default()
+        };
+        let p = l.steam.join("profile_0");
+        fs::create_dir_all(&p).unwrap();
+        fs::write(p.join("persist.game.json"), example()).unwrap();
+        let token = fingerprint(&p).unwrap();
+        let mut keys = vec![];
+        for kind in [
+            "automatic",
+            "manual",
+            "protected",
+            "automatic",
+            "automatic",
+            "automatic",
+            "automatic",
+            "automatic",
+            "automatic",
+            "automatic",
+        ] {
+            std::thread::sleep(std::time::Duration::from_millis(3));
+            keys.push(save_copy(&l, 0, &token, kind).unwrap());
+        }
+        let dir = |n: usize| archive(&l, 0).join(keys[n].to_string());
+        let path = dir(0).join("manifest.json");
+        fs::write(path, describe(&p).unwrap().to_string()).unwrap();
+        fs::write(dir(3).join("data/extra.txt"), "retain").unwrap();
+        let alias = archive(&l, 0).join(format!("0{}", keys[1]));
+        fs::create_dir(&alias).unwrap();
+        fs::copy(dir(4).join("manifest.json"), alias.join("manifest.json")).unwrap();
+        assert_eq!(copies(&l, 0).len(), 10);
+        prune(&l, 0, 5, keys[9]).unwrap();
+        for n in 0..10 {
+            assert_eq!(dir(n).exists(), n != 4);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(3));
+        automatic(&l, 0, &token).unwrap();
+        assert!(dir(5).exists());
+        fs::write(l.home.join("studio.json"), r#"{"autoBackups":5}"#).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(3));
+        automatic(&l, 0, &token).unwrap();
+        assert!(!dir(5).exists() && !dir(6).exists() && dir(7).exists());
+        assert!((0..4).all(|n| dir(n).exists()));
+        assert_eq!(fingerprint(&p).unwrap(), token);
         fs::remove_dir_all(h).unwrap();
     }
     #[test]
