@@ -6,9 +6,13 @@
 
 An unofficial desktop launcher for the Steam edition of **Darkest Dungeon I**. Sort your mods once and save the load order as a preset. Start a new estate with the entire preset, or link different presets to different campaigns.
 
+**[Illustrated user guide](docs/guide.en.md)** · [中文图文手册](docs/guide.zh-CN.md)　|　v0.1.6 · 20 chapters · 35 screenshots per language
+
+[New campaigns & Strong Start](docs/guide.en.md#start) · [Switch presets](docs/guide.en.md#campaigns) · [Smart sort](docs/guide.en.md#sort) · [Export packs](docs/guide.en.md#export) · [Install & import](docs/guide.en.md#import) · [Edit saves](docs/guide.en.md#editor) · [Backups](docs/guide.en.md#backups) · [Diagnostics](docs/guide.en.md#diagnostics)
+
 ![Campaigns showing the selected estate, linked preset, difficulty and DLC](docs/screenshots/campaigns-en.png)
 
-> Screenshots show the launcher with fictional campaigns, sample mods and illustrative icons. Install the game, DLC and mods separately. The screenshots show an earlier version. Some controls have moved.
+> Screenshots show v0.1.6 with fictional campaigns, sample mods and illustrative icons. Install the game, DLC and mods separately.
 
 ## Download and upgrade
 
@@ -27,7 +31,6 @@ Get-FileHash .\Darkest-Mod-Studio-0.1.6-x64-setup.exe -Algorithm SHA256
 - Preview smart sorting, pin positions and set patch priorities. Suggestions cannot guarantee compatibility. Export enabled mods by default or include the full library order. Choose order JSON, a light pack or an offline pack. Share only files you may redistribute. Install scripts only from trusted sources.
 - Open missing Workshop items from Campaigns or Presets and rescan after downloading. Launch checks cover Workshop readiness and changes since the last campaign session. Diagnostics compares the loadout, save and game log and exports a text report. Verifying actual mounts requires DME 1.0.3. Review reports before sharing.
 
-
 ## Start your first campaign
 
 1. On Windows x64, sign in to Steam and install Darkest Dungeon I. Let Workshop downloads finish. Launch the game once through Steam, exit and let Steam Cloud sync.
@@ -35,14 +38,14 @@ Get-FileHash .\Darkest-Mod-Studio-0.1.6-x64-setup.exe -Algorithm SHA256
 3. Open **Presets → New preset**, then **Edit mods**. Filter the library, press **Ctrl+A** to select the results and right-click to enable them together. Drag a row to move it. The top mod has the highest priority.
 4. Choose **Campaigns → New campaign**, select an empty Steam slot and review the starting preset. Pick your estate name, difficulty and DLC, then confirm the launch.
 
-An existing campaign without a linked preset keeps its recorded mods and load order. To change it, select a linked preset on the **Mods & DLC** tab and review which mods will be added or removed.
+An existing campaign without a linked preset keeps its recorded mods and load order. To change it, choose a preset under **Mods & DLC → Launch preset** and review which mods will be added or removed.
 
 ## Organize and share load orders
 
 ![Mod library with priorities, favorites, filters and a preview panel](docs/screenshots/mods-en.png)
 
 - **Browse and reorder.** Search by name, tag, class or Workshop ID. Inspect images, files and dependencies. Select multiple mods, group them, mark favorites or move them to a specific position. Undo and redo are available. Disabled mods keep their place in **All** until you choose **Disabled last**.
-- **Share presets.** Click a card to select it or **Edit mods** to open the library. Import and export v3 presets or v1 launch configurations. The JSON contains references, so recipients still need the mods installed.
+- **Share presets.** Click a card to select it or **Edit mods** to open the library. [Share order JSON or packs](docs/guide.en.md#export), or exchange v3 presets and v1 launch files. JSON recipients need to install the referenced mods separately.
 
 ![Preset cards with duplicate, rename and export actions](docs/screenshots/presets-en.png)
 
