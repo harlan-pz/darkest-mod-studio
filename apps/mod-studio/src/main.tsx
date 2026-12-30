@@ -9,6 +9,7 @@ import { createRoot } from "react-dom/client";
 import {
   Layers3,
   Gamepad2,
+  Github,
   Cpu,
   FolderOpen,
   ShieldAlert,
@@ -1163,6 +1164,36 @@ function App({ data }: { data: Scan }) {
                   : ""
                 : tr(status)}
             </span>
+            {page === "设置" && (
+              <>
+                <button
+                  title="github.com/harlan-pz/darkest-mod-studio"
+                  onClick={() =>
+                    invoke("reveal", { id: "@github", workshop: false }).catch(
+                      fail,
+                    )
+                  }
+                >
+                  <Github />
+                  GitHub
+                </button>
+                <button
+                  title={t(
+                    "在 GitHub 打开中文图文手册",
+                    "Open the English guide on GitHub",
+                  )}
+                  onClick={() =>
+                    invoke("reveal", {
+                      id: language() === "en" ? "@guide-en" : "@guide-zh",
+                      workshop: false,
+                    }).catch(fail)
+                  }
+                >
+                  <BookOpen />
+                  {t("使用说明", "User guide")}
+                </button>
+              </>
+            )}
             {(home || codex) && (
               <button disabled={busy} onClick={() => showAtlas(true)}>
                 <Search />

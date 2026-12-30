@@ -142,17 +142,31 @@ fn files(id: String, state: State<Data>) -> Reply {
     let e = state.items.lock().map_err(err)?;
     Ok(json!(e.get(&id).ok_or("找不到模组")?.files))
 }
+fn project_url(id: &str) -> Option<&'static str> {
+    match id {
+        "@github" => Some("https://github.com/harlan-pz/darkest-mod-studio"),
+        "@guide-zh" => {
+            Some("https://github.com/harlan-pz/darkest-mod-studio/blob/main/docs/guide.zh-CN.md")
+        }
+        "@guide-en" => {
+            Some("https://github.com/harlan-pz/darkest-mod-studio/blob/main/docs/guide.en.md")
+        }
+        _ => None,
+    }
+}
 #[tauri::command]
 fn reveal(id: String, workshop: bool, state: State<Data>) -> Reply {
-    let e = state.items.lock().map_err(err)?;
     let mut cmd = Command::new("explorer.exe");
-    if id == "@game" {
+    if let Some(url) = project_url(&id) {
+        cmd.arg(url);
+    } else if id == "@game" {
         cmd.arg(catalog::locations()?.game);
     } else if id == "@exports" {
         cmd.arg(home()?.join("exports"));
     } else if id == "@home" {
         cmd.arg(home()?);
     } else {
+        let e = state.items.lock().map_err(err)?;
         let item = e.get(&id).ok_or("找不到模组")?;
         if workshop {
             let num = item.record["published"]
@@ -542,6 +556,18 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn project_links_are_fixed_and_localized() {
+        let repo = "https://github.com/harlan-pz/darkest-mod-studio";
+        assert_eq!(project_url("@github"), Some(repo));
+        for (id, lang) in [("@guide-zh", "zh-CN"), ("@guide-en", "en")] {
+            let url = format!("{repo}/blob/main/docs/guide.{lang}.md");
+            assert_eq!(project_url(id), Some(url.as_str()));
+        }
+        for id in ["@home", "s:1689234891", "https://example.org", "@guide-fr"] {
+            assert_eq!(project_url(id), None);
+        }
+    }
     #[test]
     fn keep_saved_order_only_for_an_exact_resume() {
         let steam = json!({"name":"1689234891","source":"Steam"});

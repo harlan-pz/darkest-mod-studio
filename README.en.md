@@ -2,31 +2,32 @@
 
 [MIT](LICENSE) · [Code signing policy](SIGNING.md) · [Privacy](SIGNING.md#privacy-policy) · [Windows builds](https://github.com/harlan-pz/darkest-mod-studio/actions/workflows/windows.yml)
 
-[简体中文](README.md) · English　|　[Download v0.1.6 · Windows x64](https://github.com/harlan-pz/darkest-mod-studio/releases/tag/v0.1.6) · [Releases](https://github.com/harlan-pz/darkest-mod-studio/releases)
+[简体中文](README.md) · English　|　[Download v0.1.7 · Windows x64](https://github.com/harlan-pz/darkest-mod-studio/releases/tag/v0.1.7) · [Releases](https://github.com/harlan-pz/darkest-mod-studio/releases)
 
 An unofficial desktop launcher for the Steam edition of **Darkest Dungeon I**. Sort your mods once and save the load order as a preset. Start a new estate with the entire preset, or link different presets to different campaigns.
 
-**[Illustrated user guide](docs/guide.en.md)** · [中文图文手册](docs/guide.zh-CN.md)　|　v0.1.6 · 20 chapters · 35 screenshots per language
+**[Illustrated user guide](docs/guide.en.md)** · [中文图文手册](docs/guide.zh-CN.md)　|　v0.1.7 · 20 chapters · 35 screenshots per language
 
 [New campaigns & Strong Start](docs/guide.en.md#start) · [Switch presets](docs/guide.en.md#campaigns) · [Smart sort](docs/guide.en.md#sort) · [Export packs](docs/guide.en.md#export) · [Install & import](docs/guide.en.md#import) · [Edit saves](docs/guide.en.md#editor) · [Backups](docs/guide.en.md#backups) · [Diagnostics](docs/guide.en.md#diagnostics)
 
 ![Campaigns showing the selected estate, linked preset, difficulty and DLC](docs/screenshots/campaigns-en.png)
 
-> Screenshots show v0.1.6 with fictional campaigns, sample mods and illustrative icons. Install the game, DLC and mods separately.
+> Screenshots show v0.1.6 and v0.1.7 with fictional campaigns, sample mods and illustrative icons. Install the game, DLC and mods separately.
 
 ## Download and upgrade
 
-Download [Darkest-Mod-Studio-0.1.6-x64-setup.exe](https://github.com/harlan-pz/darkest-mod-studio/releases/download/v0.1.6/Darkest-Mod-Studio-0.1.6-x64-setup.exe) under **Assets** on the [v0.1.6 release page](https://github.com/harlan-pz/darkest-mod-studio/releases/tag/v0.1.6). This build is **unsigned**. Windows may report an unknown publisher. To check the download, open PowerShell in the download folder and compare the result below with [SHA256SUMS.txt](https://github.com/harlan-pz/darkest-mod-studio/releases/download/v0.1.6/SHA256SUMS.txt). A matching checksum cannot verify the publisher’s identity.
+Download [Darkest-Mod-Studio-0.1.7-x64-setup.exe](https://github.com/harlan-pz/darkest-mod-studio/releases/download/v0.1.7/Darkest-Mod-Studio-0.1.7-x64-setup.exe) under **Assets** on the [v0.1.7 release page](https://github.com/harlan-pz/darkest-mod-studio/releases/tag/v0.1.7). This build is **unsigned**. Windows may report an unknown publisher. To check the download, open PowerShell in the download folder and compare the result below with [SHA256SUMS.txt](https://github.com/harlan-pz/darkest-mod-studio/releases/download/v0.1.7/SHA256SUMS.txt). A matching checksum cannot verify the publisher’s identity.
 
 ```powershell
-Get-FileHash .\Darkest-Mod-Studio-0.1.6-x64-setup.exe -Algorithm SHA256
+Get-FileHash .\Darkest-Mod-Studio-0.1.7-x64-setup.exe -Algorithm SHA256
 ```
 
 **Missing a campaign?** Version 0.1.1 fixes a read failure affecting saves with subfolders. Leave `backup`, `plot_crimson_court_1` and `plot_crimson_court_2` in place, let Steam Cloud sync and click **Rescan**. The launcher reads the current campaign from the slot root and preserves nested folders during full backups and restores. A slot containing only a backup stays unavailable for new campaigns.
 
-## What's new in 0.1.6
+## Using version 0.1.7
 
-- The [standalone executable](https://github.com/harlan-pz/darkest-mod-studio/releases/download/v0.1.6/Darkest-Mod-Studio-0.1.6.exe) shares settings with the installed app. Close older versions before upgrading. The first scan backs up existing settings under `%LOCALAPPDATA%\DarkestModStudio\upgrades\before-0.1.6`.
+- In **Settings**, click **GitHub** to view the source code or **User guide** to open the [illustrated guide](docs/guide.en.md#settings) in the current interface language.
+- The [standalone executable](https://github.com/harlan-pz/darkest-mod-studio/releases/download/v0.1.7/Darkest-Mod-Studio-0.1.7.exe) shares settings with the installed app. Close older versions before upgrading. The first scan backs up existing settings under `%LOCALAPPDATA%\DarkestModStudio\upgrades\before-0.1.7`.
 - Confirm every launch in Campaigns. New campaigns select eligible installed DLC by default. Custom starts register the new files in an empty Steam slot. Sign in and let Steam finish syncing first.
 - Preview smart sorting, pin positions and set patch priorities. Suggestions cannot guarantee compatibility. Export enabled mods by default or include the full library order. Choose order JSON, a light pack or an offline pack. Share only files you may redistribute. Install scripts only from trusted sources.
 - Open missing Workshop items from Campaigns or Presets and rescan after downloading. Launch checks cover Workshop readiness and changes since the last campaign session. Diagnostics compares the loadout, save and game log and exports a text report. Verifying actual mounts requires DME 1.0.3. Review reports before sharing.
