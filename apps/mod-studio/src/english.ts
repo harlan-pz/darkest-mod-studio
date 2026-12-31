@@ -1,5 +1,14 @@
 // Source strings are the Simplified Chinese fallback. Data such as save and mod names is never translated.
 export const english: Readonly<Record<string, string>> = {
+  请选择模组以外的导出目录: "Choose a folder outside the mods being exported.",
+  已取消传输: "Transfer cancelled",
+  磁盘空间不足: "Insufficient free space",
+  "文件已变化，请重新预检": "Files changed. Run the preflight again.",
+  "整合包解压后超过 128 GiB": "Unpacked size exceeds 128 GiB",
+  "整合包超过 100 万个文件": "Pack exceeds 1 million files",
+  "单个文件超过 2 GiB": "A file exceeds 2 GiB",
+  请确认信任所选模组中的程序或脚本:
+    "Confirm that you trust the programs or scripts in the selected mods.",
   整合包格式或校验值不正确: "Invalid pack structure or checksum mismatch",
   "包含不安全的路径、链接或程序文件": "Unsafe path, link or executable",
   超过整合包大小限制: "Pack size limit exceeded",

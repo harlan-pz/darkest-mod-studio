@@ -5,13 +5,20 @@ import {
   FileJson,
   Package,
   ExternalLink,
-  LoaderCircle,
   Upload,
 } from "lucide-react";
 import { invoke } from "./bridge";
 import { t } from "./impact";
 import { type Scan, type Profile, toggle } from "./model";
 import { decode, orderOnly, portable, versionChanges } from "./portable";
+import {
+  PackReview,
+  TransferWork,
+  ProgramList,
+  sizeText as mb,
+  type Progress,
+  type Plan,
+} from "./PackReview";
 import { Dialog } from "./ui";
 export type TransferMode = "import" | "export" | "drop" | "pick" | "folder";
 type Row = {
@@ -21,6 +28,9 @@ type Row = {
   status: "steam" | "same" | "update" | "new";
   installed?: string;
   script: boolean;
+  programCount: number;
+  programs: string[];
+  size: number;
   workshopDuplicate?: boolean;
 };
 type Preview = {
@@ -29,11 +39,10 @@ type Preview = {
   aliases: Record<string, string>;
   rows: Row[];
   bytes?: number;
+  free?: number;
 };
 const native = (action: string, request: object = {}) =>
   invoke("transfer", { action, request });
-const mb = (n: number) =>
-  (n / 1048576).toLocaleString(undefined, { maximumFractionDigits: 1 }) + " MB";
 const workshop = (id: string) => native("workshop", { id: id.slice(2) });
 export function WorkshopLinks({
   profile,
@@ -173,7 +182,45 @@ export function Transfer({ mode, p, d, close, save, scan, notify }: Props) {
     [choice, choose] = useState("new"),
     [trust, accept] = useState(false),
     [path, done] = useState(""),
-    [full, confirmFull] = useState(false);
+    [plan, setPlan] = useState<Plan>(),
+    [programs, setPrograms] = useState(false),
+    [progress, report] = useState<Progress>(),
+    [stopping, setStopping] = useState(false);
+  const job = React.useRef(0);
+  const command = (action: string, request: object = {}) =>
+    native(action, { ...request, job: job.current });
+  useEffect(() => {
+    if (!busy) return;
+    const id = job.current;
+    let live = true,
+      polling = false;
+    const timer = window.setInterval(async () => {
+      if (polling) return;
+      polling = true;
+      try {
+        const status = await native("progress", { job: id });
+        if (live && status?.phase && job.current === id) report(status);
+      } catch {
+        /* A failed poll doesn't end the native operation. */
+      } finally {
+        polling = false;
+      }
+    }, 250);
+    return () => {
+      live = false;
+      window.clearInterval(timer);
+    };
+  }, [busy]);
+  const stop = async () => {
+    setStopping(true);
+    try {
+      await command("stop");
+    } catch (e) {
+      setStopping(false);
+      fail(String(e));
+    }
+  };
+  const openOutput = () => native("openOutput").catch((e) => fail(String(e)));
   useEffect(() => {
     if (!busy) return;
     const timer = window.setInterval(() => tick((t) => t + 1), 1000);
@@ -189,6 +236,9 @@ export function Transfer({ mode, p, d, close, save, scan, notify }: Props) {
   const missing = !!p.missing.length || p.ids.some((id) => !map.has(id));
   const run = async (action: () => Promise<void>) => {
     tick(0);
+    job.current = Date.now();
+    report(undefined);
+    setStopping(false);
     setBusy(true);
     fail("");
     try {
@@ -196,19 +246,20 @@ export function Transfer({ mode, p, d, close, save, scan, notify }: Props) {
     } catch (e) {
       fail(String(e));
     } finally {
+      job.current = 0;
       setBusy(false);
     }
   };
   const cancel = () => {
     if (!busy) {
-      if (preview?.ticket)
-        void native("cancel", { ticket: preview.ticket }).catch(() => {});
+      const ticket = preview?.ticket || (!path && plan?.ticket);
+      if (ticket) void native("cancel", { ticket }).catch(() => {});
       close();
     }
   };
   const inspect = (action: string) =>
     run(async () => {
-      const v = (await native(action)) as Preview | null;
+      const v = (await command(action)) as Preview | null;
       if (!v) return;
       try {
         const next = v.profile
@@ -245,24 +296,42 @@ export function Transfer({ mode, p, d, close, save, scan, notify }: Props) {
   const output = (type: string) =>
     run(async () => {
       const profile = portable(p, d.items, library ? "library" : "enabled");
-      const result =
-        type === "order"
-          ? await invoke<string>("export_json", { data: profile })
-          : await native("export", { profile, full: type === "full" });
-      done(result);
+      if (type === "order")
+        done(await invoke<string>("export_json", { data: profile }));
+      else {
+        setPrograms(false);
+        setPlan(await command("inspect", { profile, full: type === "full" }));
+      }
+    });
+  const chooseDirectory = () =>
+    run(async () => {
+      const result = await command("chooseOutput");
+      if (result && plan) setPlan({ ...plan, ...result });
+    });
+  const back = () =>
+    run(async () => {
+      await command("cancel", { ticket: plan?.ticket });
+      setPlan(undefined);
+    });
+  const pack = () =>
+    run(async () => {
+      done(await command("export", { ticket: plan?.ticket, programs }));
     });
   const apply = () =>
     run(async () => {
       let data = d,
         backup = "";
       if (preview?.ticket && choice !== "order" && checked.length) {
-        const result = await native("install", {
+        const result = await command("install", {
+          trusted: trust,
           ticket: preview.ticket,
           selected: checked,
         });
         backup = result.backup;
         show({ ...preview, ticket: undefined, rows: [] });
         check([]);
+        job.current = 0;
+        report({ phase: "refresh", bytes: 0, count: 0, item: "", total: 0 });
         data = await scan();
       } else if (preview?.ticket)
         await native("cancel", { ticket: preview.ticket });
@@ -284,11 +353,14 @@ export function Transfer({ mode, p, d, close, save, scan, notify }: Props) {
             checked.length,
         );
     });
-  const rows = preview?.rows ?? [],
-    scripts =
-      choice !== "order" &&
-      rows.some((r) => checked.includes(r.id) && r.script);
-
+  const rows = preview?.rows ?? [];
+  const selected = new Set(checked);
+  const installing =
+    choice === "order" ? [] : rows.filter((r) => selected.has(r.id));
+  const scripts = installing.some((r) => r.script || r.programCount > 0);
+  const required = installing.reduce((n, r) => n + r.size, 0);
+  const count = installing.reduce((n, r) => n + r.programCount, 0);
+  const insufficient = preview?.free !== undefined && required > preview.free;
   const versions = incoming ? versionChanges(incoming, map) : [];
   const status = {
     steam: t("沿用已安装工坊版", "Keep Workshop copy"),
@@ -305,21 +377,22 @@ export function Transfer({ mode, p, d, close, save, scan, notify }: Props) {
     <Dialog title={title} close={cancel}>
       <div className="transfer packages">
         {busy ? (
-          <div className="work">
-            <LoaderCircle className="spin" />
-            {exp
-              ? t("正在打包并校验…", "Packing and verifying…")
-              : preview
-                ? t("正在安装并重新扫描…", "Installing and rescanning…")
-                : t(
-                    "等待选择或正在检查文件…",
-                    "Waiting for selection or checking files…",
-                  )}{" "}
-            {elapsed > 2 && <span>{elapsed}s</span>}
-          </div>
+          <TransferWork
+            status={progress}
+            elapsed={elapsed}
+            stop={stop}
+            stopping={stopping}
+          />
         ) : path ? (
           <>
             <p>{t("文件已导出", "Export complete")}</p>
+            {plan && (
+              <ProgramList
+                count={plan.optional.count}
+                paths={plan.examples}
+                included={programs}
+              />
+            )}
             <input
               className="outputPath"
               readOnly
@@ -329,9 +402,12 @@ export function Transfer({ mode, p, d, close, save, scan, notify }: Props) {
             <div className="dialogFoot flex">
               <button
                 onClick={() =>
-                  invoke("reveal", { id: "@exports", workshop: false }).catch(
-                    (e) => fail(String(e)),
-                  )
+                  plan
+                    ? openOutput()
+                    : invoke("reveal", {
+                        id: "@exports",
+                        workshop: false,
+                      }).catch((e) => fail(String(e)))
                 }
               >
                 <FolderOpen />
@@ -342,6 +418,15 @@ export function Transfer({ mode, p, d, close, save, scan, notify }: Props) {
               </button>
             </div>
           </>
+        ) : plan ? (
+          <PackReview
+            plan={plan}
+            include={programs}
+            toggle={setPrograms}
+            choose={chooseDirectory}
+            submit={pack}
+            back={back}
+          />
         ) : exp ? (
           <>
             <div className="summaryBar">
@@ -416,7 +501,7 @@ export function Transfer({ mode, p, d, close, save, scan, notify }: Props) {
             <button
               className="transferChoice"
               disabled={missing || !p.ids.length}
-              onClick={() => confirmFull(!full)}
+              onClick={() => output("full")}
             >
               <ArrowDownToLine />
               <span>
@@ -445,11 +530,10 @@ export function Transfer({ mode, p, d, close, save, scan, notify }: Props) {
                 )}
               </p>
             )}
-            {full && (
-              <button className="primary" onClick={() => output("full")}>
-                {t("确认导出完整包", "Confirm offline export")}
-              </button>
-            )}
+            <button onClick={openOutput}>
+              <FolderOpen />
+              {t("打开整合包目录", "Open pack folder")}
+            </button>
           </>
         ) : !preview ? (
           <>
@@ -508,7 +592,10 @@ export function Transfer({ mode, p, d, close, save, scan, notify }: Props) {
                   <button
                     key={k}
                     aria-pressed={choice === k}
-                    onClick={() => choose(k)}
+                    onClick={() => {
+                      choose(k);
+                      accept(false);
+                    }}
                   >
                     {v}
                   </button>
@@ -539,12 +626,21 @@ export function Transfer({ mode, p, d, close, save, scan, notify }: Props) {
                     <input
                       type="checkbox"
                       disabled={r.status === "steam" || r.status === "same"}
-                      checked={checked.includes(r.id)}
-                      onChange={() => check(toggle(checked, r.id))}
+                      checked={selected.has(r.id)}
+                      onChange={() => {
+                        accept(false);
+                        check(toggle(checked, r.id));
+                      }}
                     />
                     <b>
                       {r.title}
                       {r.script ? " · Lua/DME" : ""}
+                      {r.programCount > 0 && (
+                        <span className="programTag">
+                          {t("程序或脚本", "Programs or scripts")} ×{" "}
+                          {r.programCount}
+                        </span>
+                      )}
                     </b>
                     <small>
                       {r.installed ? r.installed + " → " : ""}
@@ -564,7 +660,7 @@ export function Transfer({ mode, p, d, close, save, scan, notify }: Props) {
                     profile={{
                       ...incoming,
                       ids: incoming.ids.filter(
-                        (id) => choice === "order" || !checked.includes(id),
+                        (id) => choice === "order" || !selected.has(id),
                       ),
                     }}
                     d={d}
@@ -596,6 +692,24 @@ export function Transfer({ mode, p, d, close, save, scan, notify }: Props) {
                 </>
               )}
             </div>
+            {preview.free !== undefined && required > 0 && (
+              <p className={insufficient ? "warning" : ""}>
+                {t("安装需", "Install size")} {mb(required)} ·{" "}
+                {t("游戏盘可用", "Free on game drive")} {mb(preview.free)}
+                {insufficient && t("，空间不足", " · Not enough space")}
+              </p>
+            )}
+            {count > 0 && (
+              <ProgramList
+                count={count}
+                paths={installing
+                  .flatMap((r) =>
+                    r.programs.map((name) => r.title + " · " + name),
+                  )
+                  .slice(0, 200)}
+                included
+              />
+            )}
             {scripts && (
               <label className="warning">
                 <input
@@ -604,8 +718,8 @@ export function Transfer({ mode, p, d, close, save, scan, notify }: Props) {
                   onChange={(e) => accept(e.target.checked)}
                 />
                 {t(
-                  "包含 Lua 或 DME 内容。我信任来源，允许安装。",
-                  "Includes Lua or DME content. I trust this source.",
+                  "所选模组包含程序、脚本或 DME 内容，可能修改系统。我信任来源，允许安装。",
+                  "Selected mods contain programs, scripts or DME content that may change the system. I trust the source and allow installation.",
                 )}
               </label>
             )}
@@ -614,7 +728,11 @@ export function Transfer({ mode, p, d, close, save, scan, notify }: Props) {
               <button
                 className="primary"
                 onClick={apply}
-                disabled={(scripts && !trust) || (!incoming && !checked.length)}
+                disabled={
+                  insufficient ||
+                  (scripts && !trust) ||
+                  (!incoming && !checked.length)
+                }
               >
                 {incoming
                   ? t("确认导入", "Import")

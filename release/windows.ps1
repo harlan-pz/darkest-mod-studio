@@ -15,6 +15,15 @@ if ($version -cnotmatch '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$' -or
     ($ReleaseTag -and $ReleaseTag -cne "v$version")) { throw "Expected v$version" }
 if ($UnsignedTest -and ($Stage -ne 'Package' -or $ReleaseTag)) { throw 'Invalid test mode' }
 
+# Keep a permanent, version-specific copy of the player-facing release notes.
+$notesPath = "release/notes/v$version.md"
+$notes = Get-Content -LiteralPath $notesPath -Raw -Encoding utf8
+foreach ($heading in @('中文更新说明', 'English release notes')) {
+    if (!$notes -or $notes -notmatch "(?m)^## $heading[ \t]*\r?\n(?:\s*### [^\r\n]+\r?\n)?\s*[^#\s]") {
+        throw "Missing $heading in $notesPath"
+    }
+}
+
 function Confirm-Binary([string]$Path, [bool]$Signed) {
     $file = Get-Item -LiteralPath $Path
     if ($file.VersionInfo.ProductName -cne 'Darkest Mod Studio' -or

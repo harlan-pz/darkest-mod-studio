@@ -172,8 +172,11 @@ jobs:
           file="Darkest-Mod-Studio-$VERSION-x64-setup.exe"
           test -f "$file"
           sha256sum --check --strict SHA256SUMS.txt
-          url="https://github.com/$GH_REPO/blob/$GITHUB_REF_NAME"
-          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes \
+          notes="$RUNNER_TEMP/release-notes.md"
+          gh api -H "Accept: application/vnd.github.raw+json" \
+            "repos/$GH_REPO/contents/release/notes/$GITHUB_REF_NAME.md?ref=$GITHUB_SHA" > "$notes"
+          test -s "$notes"
+          gh release create "$GITHUB_REF_NAME" --verify-tag \
             --title "Darkest Mod Studio $GITHUB_REF_NAME · Windows x64" \
-            --notes "Windows x64 · [中文指南]($url/README.md) · [English guide]($url/README.en.md) · [Code signing policy]($url/SIGNING.md)" \
+            --notes-file "$notes" \
             "$file" SHA256SUMS.txt

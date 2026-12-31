@@ -2,7 +2,11 @@
 
 [Code signing policy](../SIGNING.md) · [Workflow](../.github/workflows/windows.yml) · [SignPath GitHub integration](https://docs.signpath.io/trusted-build-systems/github)
 
-Versions 0.1.6, 0.1.7 and 0.1.8 are manually packaged, unsigned Windows releases with a standalone executable, installer and checksums. The maintainer distributed v0.1.1 manually as an **unsigned** installer from the [Windows build](https://github.com/harlan-pz/darkest-mod-studio/actions/runs/52513110232). The automated signing and publication process below remains gated on enrollment.
+Versions 0.1.6, 0.1.7, 0.1.8 and 0.1.9 are manually packaged, unsigned Windows releases with a standalone executable, installer and checksums. The maintainer distributed v0.1.1 manually as an **unsigned** installer from the [Windows build](https://github.com/harlan-pz/darkest-mod-studio/actions/runs/52513110232). The automated signing and publication process below remains gated on enrollment.
+
+## Notes for every release
+
+Add a new UTF-8 file under [notes](notes) for every version, following [v0.1.9](notes/v0.1.9.md). Keep previous files. Include both language sections, user-visible changes, compatibility, download choices and the actual signing status. The Windows release script checks the matching version file before checking or packaging. Use the file as the GitHub release body. Update both READMEs and user guides alongside the version bump.
 
 ## One-time setup after acceptance
 
