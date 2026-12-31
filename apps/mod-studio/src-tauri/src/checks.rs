@@ -318,6 +318,10 @@ pub fn inspect(
     saved: &Value,
     rules: Option<&campaign::Rules>,
 ) -> Vec<Value> {
+    // Only selected mods supply references. A mod-free opening has none to resolve.
+    if ids.is_empty() && saved["empty"] == true {
+        return vec![];
+    }
     let mut out = identity(items, ids);
     let mut index = Index::default();
     let enabled: BTreeSet<_> = ids.iter().collect();
@@ -459,6 +463,25 @@ pub fn inspect(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn mod_free_opening_has_no_mod_reference_warnings() {
+        let temp = tempfile::tempdir().unwrap();
+        let loc = Locations {
+            game: temp.path().into(),
+            ..Default::default()
+        };
+        fs::create_dir(loc.game.join("trinkets")).unwrap();
+        fs::write(loc.game.join("trinkets/arena.entries.trinkets.json"), "{").unwrap();
+        let items = Catalog::default();
+        let empty = json!({"empty": true, "mods": []});
+        assert!(inspect(&loc, &items, &[], &empty, None).is_empty());
+        let issues = inspect(&loc, &items, &["s:404".into()], &empty, None);
+        assert!(issues
+            .iter()
+            .any(|i| i["kind"] == "missing" && i["block"] == true));
+        assert!(issues.iter().any(|i| i["kind"] == "partial"));
+    }
+
     #[test]
     fn exact_title_and_compatible_folder_rollback() {
         let temp = tempfile::tempdir().unwrap();

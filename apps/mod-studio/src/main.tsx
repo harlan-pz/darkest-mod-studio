@@ -73,6 +73,8 @@ import {
   renameLocalId,
   campaignName,
   readProfile,
+  fromSave,
+  reconcileEnabled,
   exportProfile,
   conflicts,
   blank,
@@ -117,7 +119,6 @@ import {
 import { useLeaveGuard } from "./LeaveGuard";
 import { Diagnostics, useJournal, type Entry } from "./Diagnostics";
 import { libraryState, writeLocal } from "./workflow";
-import { fromSave } from "./model";
 import { Activity } from "lucide-react";
 
 const TrinketCodex = React.lazy(() =>
@@ -267,7 +268,14 @@ function App({ data }: { data: Scan }) {
             (!x.report.profile || x.report.profile.applied === x.ids.length),
         )?.revisions
       : undefined;
-  const [once, setOnce] = useState<Profile>();
+  // Resolve one-time choices against the latest scan, including after a rescan.
+  const [onceName, setOnce] = useState<string>();
+  const once = useMemo(() => {
+    if (onceName === undefined || !slot || slot.empty) return undefined;
+    return onceName === ""
+      ? fromSave(d.items, slot)
+      : s.profiles.find((p) => p.name === onceName);
+  }, [onceName, slot, d.items, s.profiles]);
   const [drafts, setDrafts] = useState<
     Record<string, Rules | null | undefined>
   >({});
@@ -297,6 +305,7 @@ function App({ data }: { data: Scan }) {
       });
   };
   const commitProfile = (next: Profile, history = true) => {
+    next = reconcileEnabled(next, d.items);
     if (history) {
       back.current = [...back.current.slice(-49), current];
       future.current = [];
@@ -360,7 +369,7 @@ function App({ data }: { data: Scan }) {
     P("模组库");
   };
   const add = (p: Profile, link = false) => {
-    p = { ...p, updated: Date.now() };
+    p = { ...reconcileEnabled(p, d.items), updated: Date.now() };
     const base = p.name;
     let i = 2;
     while (s.profiles.some((x) => x.name === p.name))
@@ -452,7 +461,12 @@ function App({ data }: { data: Scan }) {
       const fresh = await invoke<Scan>("scan");
       D(fresh);
       setScanError("");
-      S((prev) => ({ ...prev, slot: defaultSlot(fresh, prev.slot) }));
+      if (defaultSlot(fresh, s.slot) !== s.slot) setOnce(undefined);
+      S((prev) => ({
+        ...prev,
+        slot: defaultSlot(fresh, prev.slot),
+        profiles: prev.profiles.map((p) => reconcileEnabled(p, fresh.items)),
+      }));
       Sel([]);
       notify(tr("扫描完成 · ") + fresh.items.length + tr(" 个可用模组"));
     } catch (e) {
@@ -1887,7 +1901,12 @@ function App({ data }: { data: Scan }) {
                       />
                       {missing.length > 0 && (
                         <div className="warning">
-                          {tr("以下内容未匹配，启动已暂停。")}{" "}
+                          {ids.length
+                            ? tr("以下内容未匹配，启动已暂停。")
+                            : t(
+                                "未启用模组，新战役将忽略未匹配项。",
+                                "No mods enabled. New campaigns will ignore unmatched entries.",
+                              )}{" "}
                           <button
                             onClick={() =>
                               M({
@@ -1934,7 +1953,7 @@ function App({ data }: { data: Scan }) {
               link={link}
               setLink={setLink}
               choosePlan={(p) => {
-                setOnce(p);
+                setOnce(s.profiles.includes(p) ? p.name : "");
                 setLink(false);
               }}
               saveEdits={(x, edits) =>
@@ -2154,7 +2173,7 @@ function App({ data }: { data: Scan }) {
                 className="primary push launch"
                 onClick={() => {
                   setLink(false);
-                  setOnce(slot?.empty ? undefined : current);
+                  setOnce(slot?.empty ? undefined : current.name);
                   changePage("战役大厅");
                 }}
               >

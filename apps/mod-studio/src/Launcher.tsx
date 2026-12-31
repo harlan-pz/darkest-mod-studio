@@ -354,9 +354,16 @@ function Campaign({
   const id = slotId(x, data.account);
   const bound = settings.bindings[id] || "";
   const plan = once ?? launchProfile(x, settings, data);
+  const canEditPlan = x.empty || settings.profiles.includes(plan);
   const changes = changedMods(plan, map, baseline);
   const saved = fromSave(data.items, x);
   const diff = compareMods(x, plan, map);
+  const canUseSave =
+    !x.empty &&
+    diff.missing > 0 &&
+    canEditPlan &&
+    x.mods.length > 0 &&
+    compareMods(x, saved, map).unchanged;
   const missingDeps = Array.from(
     new Set(
       plan.ids
@@ -592,6 +599,25 @@ function Campaign({
                       d={data}
                       retry={busy || pending ? undefined : retry}
                     />
+                    {canUseSave && (
+                      <div className="flex wrap">
+                        <small>
+                          {translate(
+                            `方案「${plan.name}」有未匹配项。存档中的 ${x.mods.length} 个模组均已匹配。`,
+                            `Profile “${plan.name}” has unmatched entries. All ${x.mods.length} mods in the save matched.`,
+                          )}
+                        </small>
+                        <button
+                          disabled={busy || pending}
+                          onClick={() => choosePlan(saved)}
+                        >
+                          {translate(
+                            "本次沿用存档模组",
+                            "Use saved mods this time",
+                          )}
+                        </button>
+                      </div>
+                    )}
                     {!!changes.length && (
                       <details className="modUpdates">
                         <summary>
@@ -843,14 +869,10 @@ function Campaign({
                       <button
                         className="flat push"
                         onClick={() =>
-                          settings.profiles.includes(plan)
-                            ? edit(plan.name)
-                            : extract(saved, true)
+                          canEditPlan ? edit(plan.name) : extract(saved, true)
                         }
                       >
-                        {settings.profiles.includes(plan)
-                          ? tr("编辑方案")
-                          : tr("提取并编辑")}
+                        {canEditPlan ? tr("编辑方案") : tr("提取并编辑")}
                         <ChevronRight />
                       </button>
                     </div>

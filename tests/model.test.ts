@@ -90,6 +90,7 @@ import {
   conflicts,
   exportProfile,
   readProfile,
+  reconcileEnabled,
   initial,
   campaignName,
   compareMods,
@@ -239,6 +240,100 @@ describe("campaign launcher", () => {
     const bound = { ...prefs, bindings: { "steam-77-0": profile.name } };
     expect(launchProfile(steam, bound, scan)).toBe(profile);
     expect(launchProfile(local, bound, scan).ids).toEqual(["l:abc"]);
+  });
+  it("空槽关闭全部模组后忽略未匹配名称，原方案和旧档仍保留缺失检查", () => {
+    const skin = "【Example】 Hero Skin";
+    const imported = readProfile(
+      { version: 3, mods: [{ name: skin }, { name: "三" }] },
+      items,
+    );
+    const order = libraryOrder(imported, items);
+    const off = {
+      ...imported,
+      ...changeEnabled(order, imported.ids, ["l:abc"], false),
+    };
+    const settings = {
+      ...prefs,
+      profiles: [off],
+      active: off.name,
+      bindings: { [slotId(steam, scan.account)]: off.name },
+    };
+    const plan = launchProfile(free, settings, scan);
+    expect(plan).toMatchObject({ name: off.name, ids: [], missing: [] });
+    expect(compareMods(free, plan, index).missing).toBe(0);
+    expect(off.missing).toEqual([skin]);
+    expect(launchProfile(steam, settings, scan).missing).toEqual([skin]);
+    const enabled = launchProfile(
+      free,
+      { ...settings, profiles: [imported] },
+      scan,
+    );
+    expect(compareMods(free, enabled, index).missing).toBe(1);
+  });
+  it("空槽保留已启用但尚未下载的工坊 ID", () => {
+    const pending = { ...profile, ids: ["s:404"] };
+    const plan = launchProfile(free, { ...prefs, profiles: [pending] }, scan);
+    expect(plan.ids).toEqual(["s:404"]);
+    expect(compareMods(free, plan, index).missing).toBe(1);
+  });
+  it("旧档关联方案中已启用的唯一同名本地模组不再重复报缺失", () => {
+    const title = "【Example】 Hero Skin";
+    const skin = { ...mod("l:skin", title + " "), title };
+    const library = [...items, skin];
+    const linked = { ...steam, index: 4, mods: [items[0].launch, skin.launch] };
+    const unbound = { ...steam, index: 2, mods: [skin.launch] };
+    const preset = {
+      ...blank("示例方案"),
+      ids: [items[0].id, skin.id],
+      missing: [title],
+    };
+    const saved = {
+      ...prefs,
+      active: preset.name,
+      profiles: [preset],
+      bindings: { [slotId(linked, scan.account)]: preset.name },
+    };
+    const d = { ...scan, saved, items: library, slots: [linked, unbound] };
+    const settings = initial(d);
+    const map = new Map(library.map((m) => [m.id, m]));
+    for (const slot of d.slots) {
+      const plan = launchProfile(slot, settings, d);
+      expect(plan.missing).toEqual([]);
+      expect(compareMods(slot, plan, map).unchanged).toBe(true);
+    }
+    expect(settings.profiles[0].ids).toEqual(preset.ids);
+    expect(preset.missing).toEqual([title]);
+    expect(fromSave(library, linked).missing).toEqual([]);
+    expect(
+      fromSave(library, { ...linked, mods: [{ ...skin.launch, name: title }] })
+        .ids,
+    ).toEqual([skin.id]);
+  });
+  it("只消除已启用且可唯一匹配的旧名称，不猜测同名项、来源或工坊 ID", () => {
+    const p = {
+      ...blank("旧方案"),
+      ids: ["l:abc"],
+      missing: ["三 ", "别的模组"],
+    };
+    expect(reconcileEnabled(p, [])).toBe(p);
+    const off = { ...p, ids: ["l:other"] };
+    expect(reconcileEnabled(off, items)).toBe(off);
+    for (const duplicate of [mod("l:copy", "三"), mod("s:321", "三")])
+      expect(reconcileEnabled(p, [...items, duplicate])).toBe(p);
+    const steamOnly = { ...p, ids: ["s:321"] };
+    expect(reconcileEnabled(steamOnly, [mod("s:321", "三")])).toBe(steamOnly);
+    const original = {
+      version: 3,
+      mods: [{ name: "三", provider_id: "steam", external_id: "404" }],
+    };
+    expect(reconcileEnabled({ ...p, original }, items).missing).toEqual(
+      p.missing,
+    );
+    const result = reconcileEnabled({ ...p, ids: ["s:404", ...p.ids] }, items);
+    expect(result.missing).toEqual(["别的模组"]);
+    expect(result.ids).toEqual(["s:404", "l:abc"]);
+    expect(compareMods(steam, result, index).missing).toBe(2);
+    expect(reconcileEnabled(result, items)).toBe(result);
   });
   it("requires confirmation for order or membership changes and detects missing mods", () => {
     expect(

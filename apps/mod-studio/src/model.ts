@@ -234,6 +234,39 @@ export const fromSave = (items: Mod[], s: Slot) =>
     },
     items,
   );
+// Older presets can retain an unresolved local title alongside its enabled ID.
+// Never infer a Workshop ID, change load order or enable an installed mod here.
+export function reconcileEnabled(p: Profile, items: Mod[]): Profile {
+  if (!p.missing.length || !p.ids.length) return p;
+  const enabled = new Set(p.ids);
+  const unique = new Map<string, Mod | null>();
+  for (const item of items) {
+    const title = item.title.trim();
+    unique.set(title, unique.has(title) ? null : item);
+  }
+  const missing = p.missing.filter((name) => {
+    const title = name.trim();
+    const item = unique.get(title);
+    if (!item || item.steam || !enabled.has(item.id)) return true;
+    if (Array.isArray(p.original?.mods)) {
+      const matches = p.original.mods.filter(
+        (row: any) =>
+          typeof row?.name === "string" && row.name.trim() === title,
+      );
+      const row = matches[0];
+      if (
+        matches.length > 1 ||
+        row?.source === "Steam" ||
+        row?.provider_id === "steam" ||
+        (row?.external_id && row.provider_id !== "manual") ||
+        (row?.mod_guid && row.mod_guid !== item.guid)
+      )
+        return true;
+    }
+    return false;
+  });
+  return missing.length === p.missing.length ? p : { ...p, missing };
+}
 export function initial(d: Scan): Settings {
   if (
     d.saved?.version === 1 &&
@@ -242,7 +275,9 @@ export function initial(d: Scan): Settings {
   )
     return {
       ...d.saved,
-      profiles: d.saved.profiles.map((p) => recoverLegacy(p, d.items)),
+      profiles: d.saved.profiles.map((p) =>
+        reconcileEnabled(recoverLegacy(p, d.items), d.items),
+      ),
       slot: defaultSlot(d, d.saved.slot),
     };
   const used = campaigns(d.slots).find((s) => !s.error && s.mods.length);
@@ -264,7 +299,13 @@ export function launchProfile(s: Slot, settings: Settings, d: Scan) {
   const name = s.empty
     ? settings.active
     : settings.bindings[slotId(s, d.account)];
-  return settings.profiles.find((p) => p.name === name) ?? fromSave(d.items, s);
+  const plan =
+    settings.profiles.find((p) => p.name === name) ?? fromSave(d.items, s);
+  // Unmatched names survive disabling every mod. Keep them on the preset,
+  // but don't require them for a new campaign with an empty load order.
+  if (s.empty && !plan.ids.length && plan.missing.length)
+    return { ...plan, missing: [] };
+  return plan;
 }
 export function compareMods(
   slot: Slot,

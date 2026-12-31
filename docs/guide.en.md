@@ -1,6 +1,6 @@
 # Darkest Mod Studio · Illustrated user guide
 
-[Project home](../README.en.md) · [简体中文手册](guide.zh-CN.md) · [Download v0.1.11](https://github.com/harlan-pz/darkest-mod-studio/releases/tag/v0.1.11)
+[Project home](../README.en.md) · [简体中文手册](guide.zh-CN.md) · [Download v0.1.12](https://github.com/harlan-pz/darkest-mod-studio/releases/tag/v0.1.12)
 
 For the Steam edition of **Darkest Dungeon I** on Windows x64. Screenshots show the v0.1.6 and v0.1.7 interfaces with fictional campaigns, sample mods, illustrative values and icons. Click an image to enlarge it. Install the game, DLC and mods separately.
 
@@ -30,14 +30,14 @@ For the Steam edition of **Darkest Dungeon I** on Windows x64. Screenshots show 
 [Contents](#contents) · [简体中文](guide.zh-CN.md#setup)
 
 1. Install Darkest Dungeon I. Sign in to the Steam account you play on and let game and Workshop downloads finish. Run the game once through Steam, exit normally and wait for Steam Cloud.
-2. Expand **Assets** on the [release page](https://github.com/harlan-pz/darkest-mod-studio/releases/tag/v0.1.11). The file ending in `-x64-setup.exe` offers English and Simplified Chinese. The installer needs internet access if it has to install WebView2. For the standalone app, download `Darkest-Mod-Studio-0.1.11.exe`. Both use the same local settings.
-3. This build is **unsigned**. In the download folder, open PowerShell and run `Get-FileHash .\Darkest-Mod-Studio-0.1.11.exe -Algorithm SHA256`. Substitute the installer filename if needed. Compare the value with the corresponding line in the release’s `SHA256SUMS.txt`. A match checks file integrity only.
+2. Expand **Assets** on the [release page](https://github.com/harlan-pz/darkest-mod-studio/releases/tag/v0.1.12). The file ending in `-x64-setup.exe` offers English and Simplified Chinese. The installer needs internet access if it has to install WebView2. For the standalone app, download `Darkest-Mod-Studio-0.1.12.exe`. Both use the same local settings.
+3. This build is **unsigned**. In the download folder, open PowerShell and run `Get-FileHash .\Darkest-Mod-Studio-0.1.12.exe -Algorithm SHA256`. Substitute the installer filename if needed. Compare the value with the corresponding line in the release’s `SHA256SUMS.txt`. A match checks file integrity only.
 4. Studio scans Steam libraries automatically. If detection fails, click **Choose game folder** and select the Steam library containing the game, its `steamapps` folder or `DarkestDungeon`. Cancelling or choosing an invalid folder preserves your previous setting. Click **English** at the top right to switch from Chinese. This preference is independent of the game and installer. Preset names, aliases and original mod text stay as written.
 5. Check **Settings → Game setup** for Steam, account, game, Workshop and campaign status. Open or change the folder here, or pick **Use auto-detection** after a manual override. Click **Rescan** after switching accounts, installing content or updating mods. Check cloud sync in Steam itself.
 
 ![Game setup, library paths, launcher data and scan log in the lower half of Settings](screenshots/environment-en.png)
 
-Close older versions before upgrading. The first scan backs up existing settings to `%LOCALAPPDATA%\DarkestModStudio\upgrades\before-0.1.11`. To roll back, close all versions, copy your current settings somewhere safe, then copy the backed-up `studio.json` into the [data folder](#settings). Restore campaign progress separately from a [full slot backup](#backups).
+Close older versions before upgrading. The first scan backs up existing settings to `%LOCALAPPDATA%\DarkestModStudio\upgrades\before-0.1.12`. To roll back, close all versions, copy your current settings somewhere safe, then copy the backed-up `studio.json` into the [data folder](#settings). Restore campaign progress separately from a [full slot backup](#backups).
 
 <a id="campaigns"></a>
 
@@ -54,6 +54,8 @@ Close older versions before upgrading. The first scan backs up existing settings
 ### Try another preset
 
 Open **Mods & DLC → Launch preset**. Choose a preset or **Saved mods**. Use the arrow keys, Enter and Esc in the dropdown. Scroll down to compare enabled, saved, added, removed, reordered and missing items. When using the saved list, **Copy & edit** copies its order, links the copy to this slot and opens the library. For a separate copy use **Create preset from save** or **Presets → From current save**.
+
+If an enabled local mod still appears as missing, choose **Rescan and match**. Studio clears an outdated entry when the title uniquely matches that enabled local mod. If the preset still has missing entries and the entire saved list matches, select **Use saved mods this time**. Review the count and order before launching. The current link stays in place by default.
 
 ![Current and linked presets, launch choice and locked DLC in an existing campaign](screenshots/loadout-en.png)
 
@@ -76,6 +78,8 @@ Changing slots or leaving Campaigns clears the temporary selection. Check links 
 [Contents](#contents) · [简体中文](guide.zh-CN.md#start)
 
 Choose **Campaigns → New campaign** and pick an empty Steam slot. A history icon means the slot still has backups. To recover an old campaign, go to [Backups](#backups) before starting a new one. Selecting a slot and changing settings only prepare a draft.
+
+An empty slot with **0 mods** keeps your selected DLC and ignores leftover names in the preset for this launch. Enabled mods that are missing, including pending Workshop downloads, still require attention.
 
 ![Available empty Steam slots, with slot 05 used in this example](screenshots/slots-en.png)
 
