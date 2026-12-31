@@ -26,6 +26,8 @@ export type Report = {
   finished: boolean;
   failed: boolean;
   exitCode?: number | null;
+  exitPhase?: "startup" | "gameplay" | "shutdown" | null;
+  elapsedSeconds?: number | null;
   incomplete: boolean;
   actual: Comparison | null;
   persisted: Comparison | null;
@@ -36,13 +38,16 @@ const names: Record<string, string> = {
   updated: "模组变动",
   launch: "无法启动战役",
   nested: "目录嵌套，游戏无法识别",
+  folder: "目录名可能导致游戏跳过此模组，建议改为",
   duplicate: "本地标题重复，请修改其中一个标题",
   missing: "模组缺失",
   size: "清单与文件大小不一致",
   manifest: "文件清单异常",
   dlc: "检查 DLC",
-  dependency: "可能缺少前置模组",
-  undefined: "未找到对应定义",
+  dependency: "未启用的模组中有同名定义，需核对",
+  undefined: "未解析的引用",
+  unverified: "部分文件无法读取，引用未核实",
+  spelling: "引用与已启用定义的大小写或空格不同",
   partial: "未能检查的文件数",
   steam: "Steam 订阅",
   cache: "订阅状态未知",
@@ -52,73 +57,148 @@ export function Checks({
   issues,
   map,
   promote,
+  repair,
   visit,
 }: {
   issues: Issue[];
   map: Map<string, Mod>;
   promote?: (id: string) => void;
+  repair?: (id: string, folder: string) => void;
   visit?: (id: string) => void;
 }) {
   if (!issues.length)
     return <p className="checkOK">{tr("启动检查未发现异常")}</p>;
+  const isHint = (i: Issue) =>
+    !i.block &&
+    ["undefined", "unverified", "dependency", "spelling"].includes(i.kind);
+  const hints = issues.filter(isHint);
+  const row = (i: Issue, n: number) => {
+    const owner = i.owner && map.get(i.owner);
+    const source = i.source && tr(contentNames[i.source] ?? i.source);
+    return (
+      <div key={n} className={i.block ? "blocking" : ""}>
+        <strong>
+          {tr(
+            i.kind === "dependency" && i.block
+              ? "缺少指定前置"
+              : (names[i.kind] ?? i.kind),
+          )}{" "}
+          {source} {i.count ? "× " + i.count : ""}
+        </strong>
+        {owner &&
+          (visit ? (
+            <button className="flat locate" onClick={() => visit(owner.id)}>
+              {owner.title} ↗
+            </button>
+          ) : (
+            <b>{owner.title}</b>
+          ))}
+        <small>{diagnostic(i.detail)}</small>
+        {repair && owner && i.kind === "folder" && (
+          <button onClick={() => repair(owner.id, i.detail)}>
+            {tr("修复目录名")}
+          </button>
+        )}
+        {promote && i.kind === "nested" && i.owner && (
+          <button onClick={() => promote(i.owner!)}>
+            {tr("移至 mods 顶层")}
+          </button>
+        )}
+      </div>
+    );
+  };
   return (
     <div className="launchChecks">
-      {[...issues]
+      {issues
+        .filter((i) => !isHint(i))
         .sort((a, b) => Number(b.block) - Number(a.block))
-        .map((i, n) => {
-          const owner = i.owner && map.get(i.owner);
-          const source = i.source && tr(contentNames[i.source] ?? i.source);
-          return (
-            <div key={n} className={i.block ? "blocking" : ""}>
-              <strong>
-                {tr(
-                  i.kind === "dependency" && i.block
-                    ? "缺少指定前置"
-                    : (names[i.kind] ?? i.kind),
-                )}{" "}
-                {source} {i.count ? "× " + i.count : ""}
-              </strong>
-              {owner &&
-                (visit ? (
-                  <button
-                    className="flat locate"
-                    onClick={() => visit(owner.id)}
-                  >
-                    {owner.title} ↗
-                  </button>
-                ) : (
-                  <b>{owner.title}</b>
-                ))}
-              <small>{diagnostic(i.detail)}</small>
-              {promote && i.kind === "nested" && i.owner && (
-                <button onClick={() => promote(i.owner!)}>
-                  {tr("移至 mods 顶层")}
-                </button>
-              )}
-            </div>
-          );
-        })}
+        .map(row)}
+      {!!hints.length && (
+        <details>
+          <summary>
+            {tr("静态检查线索，不阻止启动")} ·{" "}
+            {hints.reduce((count, i) => count + (i.count ?? 1), 0)}
+          </summary>
+          <small>
+            {tr(
+              "引用未匹配可能与版本、拼写或解析范围有关，不能据此认定文件缺失。请勿仅凭提示同时启用两个版本。",
+            )}
+          </small>
+          {hints.map(row)}
+        </details>
+      )}
     </div>
   );
 }
-export function summary(r: Report) {
-  if (r.incomplete) return tr("开局未完成，请重新扫描并检查备份");
-
-  if (r.actual && !r.actual.matched) return tr("实际挂载与方案不一致");
-  if (r.persisted && !r.persisted.matched) return tr("存档列表与方案不一致");
-  if (r.profile && r.profile.applied !== r.expected)
-    return tr("清单未完整应用");
-  if (r.failed) {
-    if (r.exitCode === 1)
-      return (
-        tr("游戏退出码") +
-        " 1 · " +
-        (r.actual?.matched
-          ? tr("实际挂载已核对") + " " + r.actual.count + " / " + r.expected
-          : tr("实际挂载未核实"))
-      );
-    return tr("游戏异常退出") + (r.exitCode != null ? " · " + r.exitCode : "");
+export function skippedReason(line: string) {
+  return line.endsWith("(mod_local_source)")
+    ? tr(
+        "本次未应用。游戏未识别本地模组，请核对目录名和 project.xml 标题，重新扫描。",
+      )
+    : tr("本次未应用。游戏未识别工坊项目，请核对订阅、下载和启用状态。");
+}
+export function exitNotice(r: Report) {
+  if (!r.failed || r.exitCode === 1) return;
+  switch (r.exitPhase) {
+    case "shutdown":
+      return {
+        title: tr("游戏退出时发生异常"),
+        hint: tr(
+          "日志显示游戏已开始清理资源。如果你刚刚主动退出，下次读档时请核对进度。",
+        ),
+      };
+    case "startup":
+      return {
+        title: tr("游戏疑似在启动时闪退"),
+        hint: tr(
+          "游戏启动后很快结束，日志中未见进入城镇或地牢的记录。请先查看启动检查和游戏日志。",
+        ),
+      };
+    case "gameplay":
+      return {
+        title: tr("进入游戏后异常退出"),
+        hint: tr(
+          "游戏已进入城镇或地牢，日志中未见完整的退出记录。请保留 app.log，并记录退出前的操作。",
+        ),
+      };
+    default:
+      return {
+        title: tr("游戏异常退出"),
+        hint: tr(
+          "现有记录无法判断异常发生在哪个阶段。请在再次启动前保留 app.log。",
+        ),
+      };
   }
+}
+
+export function exitCodeText(code: number) {
+  if (code >= 0) return String(code);
+  const hex = (code >>> 0).toString(16).toUpperCase().padStart(8, "0");
+  const meaning =
+    hex === "C0000374" ? " · " + tr("Windows 检测到堆内存损坏") : "";
+  return `${code} (0x${hex})${meaning}`;
+}
+
+export function summary(r: Report) {
+  const notice = exitNotice(r);
+  const warning = (text: string) =>
+    notice ? notice.title + " · " + text : text;
+  if (r.incomplete) return warning(tr("开局未完成，请重新扫描并检查备份"));
+
+  if (r.actual && !r.actual.matched) return warning(tr("实际挂载与方案不一致"));
+  if (r.persisted && !r.persisted.matched)
+    return warning(tr("存档列表与方案不一致"));
+  if (r.profile && r.profile.applied !== r.expected)
+    return warning(tr("清单未完整应用"));
+  if (notice) return notice.title;
+  if (r.failed && r.exitCode === 1)
+    return (
+      tr("游戏退出码") +
+      " 1 · " +
+      (r.actual?.matched
+        ? tr("实际挂载已核对") + " " + r.actual.count + " / " + r.expected
+        : tr("实际挂载未核实"))
+    );
   if (r.errors.count) return tr("游戏报错") + " × " + r.errors.count;
   if (r.actual)
     return tr("实际挂载已核对") + " · " + r.actual.count + " / " + r.expected;
@@ -135,6 +215,7 @@ export function LaunchDetails({
   items: Mod[];
   visit?: (id: string) => void;
 }) {
+  const notice = exitNotice(r);
   function label(v: Launch) {
     const m = items.find(
       (m) => m.launch.source === v.source && m.launch.name === v.name,
@@ -183,10 +264,24 @@ export function LaunchDetails({
   );
   return (
     <div className="launchChecks">
+      {notice && (
+        <div>
+          <small>{notice.hint}</small>
+        </div>
+      )}
+      {r.elapsedSeconds != null && (
+        <div>
+          <strong>{tr("运行时长")}</strong>
+          <b>
+            {r.elapsedSeconds}
+            {tr(" 秒")}
+          </b>
+        </div>
+      )}
       {r.exitCode != null && (
         <div>
           <strong>{tr("游戏退出码")}</strong>
-          <b>{r.exitCode}</b>
+          <b>{exitCodeText(r.exitCode)}</b>
         </div>
       )}
       {row("实际挂载 · DME", r.actual)}
@@ -199,7 +294,8 @@ export function LaunchDetails({
           </b>
           {r.profile.skipped.map((s, n) => (
             <small key={n}>
-              {tr("跳过")}　{s} {locate(s)}
+              {tr("跳过")}　<code style={{ whiteSpace: "pre-wrap" }}>{s}</code>{" "}
+              {locate(s)}　{skippedReason(s)}
             </small>
           ))}
         </div>

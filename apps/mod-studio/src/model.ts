@@ -157,6 +157,44 @@ export function defaultSlot(d: Scan, preferred?: string) {
     slots[0];
   return choice ? slotId(choice, d.account) : "";
 }
+export function renameLocalId(
+  settings: Settings,
+  oldId: string,
+  newId: string,
+): Settings {
+  const replace = (id: string) => {
+    if (id === newId) throw Error(tr("该目录名已被其他方案使用"));
+    return id === oldId ? newId : id;
+  };
+  const pair = ([a, b]: [string, string]): [string, string] => [
+    replace(a),
+    replace(b),
+  ];
+  return {
+    ...settings,
+    fav: settings.fav.map(replace),
+    dependencies: Object.fromEntries(
+      Object.entries(settings.dependencies).map(([key, ids]) => [
+        replace(key),
+        ids.map(replace),
+      ]),
+    ),
+    profiles: settings.profiles.map((p) => ({
+      ...p,
+      ids: p.ids.map(replace),
+      libraryOrder: p.libraryOrder?.map(replace),
+      groups: p.groups.map((g) => ({ ...g, ids: g.ids.map(replace) })),
+      cover: p.cover && replace(p.cover),
+      locked: p.locked?.map(replace),
+      before: p.before?.map(pair),
+      sources:
+        p.sources &&
+        Object.fromEntries(
+          Object.entries(p.sources).map(([id, v]) => [replace(id), v]),
+        ),
+    })),
+  };
+}
 export function forgetCampaign(settings: Settings, id: string) {
   const aliases = { ...settings.aliases },
     bindings = { ...settings.bindings };
@@ -444,7 +482,12 @@ export function readProfile(file: any, items: Mod[]): Profile {
       m.provider_id === "steam" ||
       (!!m.external_id && m.provider_id !== "manual");
     const id = String(m.external_id || m.name);
-    const same = items.filter((x) => x.steam === steam && x.title === m.name);
+    const exact = items.filter(
+      (x) => !steam && !x.steam && x.launch.name === m.name,
+    );
+    const same = exact.length
+      ? exact
+      : items.filter((x) => x.steam === steam && x.title === m.name.trim());
     const hit =
       items.find(
         (x) =>
@@ -509,14 +552,14 @@ export function exportProfile(p: Profile, items: Mod[]) {
     const original = p.original?.mods?.find((m: any) =>
       x.steam
         ? m.external_id === x.published
-        : !m.external_id && m.name === x.title,
+        : !m.external_id && (m.name === x.launch.name || m.name === x.title),
     );
     return {
       ...original,
       mod_guid: x.guid || original?.mod_guid || "",
       provider_id: x.steam ? "steam" : "",
       external_id: x.steam ? x.published : "",
-      name: x.title,
+      name: x.steam ? x.title : x.launch.name,
       version: x.version,
       enabled: p.ids.includes(id),
     };
@@ -547,11 +590,15 @@ export function conflicts(
   const add = (key: string, id: string) =>
     symbols.set(key, [...(symbols.get(key) || []), id]);
   const enabled = p.ids.flatMap((id) => (idx.has(id) ? [idx.get(id)!] : []));
+  const publications = new Map<string, string[]>();
   for (const x of enabled) {
-    if (x.published && x.published !== "0")
-      add(tr("工坊 #") + x.published, x.id);
+    if (/^[1-9]\d*$/.test(x.published))
+      publications.set(x.published, [
+        ...(publications.get(x.published) ?? []),
+        x.id,
+      ]);
     x.symbols.forEach((z) => add(z, x.id));
-    if (!x.steam) add(tr("本地标题 · ") + x.title, x.id);
+    if (!x.steam) add(tr("本地标题 · ") + x.launch.name, x.id);
     for (const id of dependencies[x.id] || [])
       if (!p.ids.includes(id))
         issues.push({
@@ -561,6 +608,16 @@ export function conflicts(
           need: id,
         });
   }
+  for (const [pub, ids] of publications) {
+    if (ids.length > 1)
+      issues.push({
+        type: ids.some((id) => idx.get(id)?.steam)
+          ? "本地与工坊版本同时启用"
+          : "本地模组共用工坊 ID",
+        label: tr("工坊 #") + pub,
+        ids,
+      });
+  }
   for (const [label, ids] of symbols)
     if (ids.length > 1) issues.push({ type: "重复", label, ids });
   for (const [label, entries] of Object.entries(d.collisions)) {
@@ -568,10 +625,19 @@ export function conflicts(
     if (ids.length > 1) issues.push({ type: "覆盖", label, ids });
   }
   const providers = new Map<string, string[]>();
-  for (const m of d.items)
+  const titles = new Set(enabled.map((m) => m.title.toLowerCase()));
+  for (const m of d.items) {
+    if (
+      titles.has(m.title.toLowerCase()) ||
+      publications
+        .get(m.published)
+        ?.some((id) => idx.get(id)?.steam !== m.steam)
+    )
+      continue;
     for (const z of m.symbols)
       if (z.startsWith("buffs:"))
         providers.set(z, [...(providers.get(z) || []), m.id]);
+  }
   for (const m of enabled)
     for (const ref of m.refs) {
       const opts = providers.get(ref);

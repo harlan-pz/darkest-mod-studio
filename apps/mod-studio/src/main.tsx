@@ -70,6 +70,7 @@ import {
   moveDisabledToEnd,
   defaultSlot,
   forgetCampaign,
+  renameLocalId,
   campaignName,
   readProfile,
   exportProfile,
@@ -672,7 +673,7 @@ function App({ data }: { data: Scan }) {
         setReport(next);
         journal.receive(next);
         StartMsg(
-          next.incomplete
+          next.incomplete || next.failed
             ? reportSummary(next)
             : loadAlert(next) || reportSummary(next),
         );
@@ -858,6 +859,23 @@ function App({ data }: { data: Scan }) {
       edit({ missing: [], ids: ids.filter((id) => map.has(id)) });
     } else if (type === "alias") {
       update({ aliases: { ...s.aliases, [s.slot]: name } });
+    } else if (type === "repairFolder" && modal.id && modal.value) {
+      const id = modal.id,
+        target = modal.value;
+      M(undefined);
+      Busy(true);
+      saveQueue.current
+        .then(async () => {
+          const next = renameLocalId(s, id, "l:" + target);
+          await invoke("repair_folder", { id, target, data: next });
+          S(next);
+          reset();
+          F("l:" + target);
+          await reload();
+        })
+        .catch(fail)
+        .finally(() => Busy(false));
+      return;
     } else if (type === "promote") {
       M(undefined);
       Busy(true);
@@ -971,14 +989,8 @@ function App({ data }: { data: Scan }) {
           owner: w.need && map.has(w.need) ? w.need : w.ids[0],
           block: true,
         });
-      for (const warning of warnings.filter((x) => x.type === "疑似前置")) {
-        issues.push({
-          kind: "dependency",
-          detail: warning.label,
-          owner: warning.ids[0],
-          block: false,
-        });
-      }
+      // The native check already resolves inferred providers in load order,
+      // including DLC and files the library scanner could not read.
       entry.issues = issues;
       entry.blocked = issues.some((i) => i.block);
       if (entry.blocked) journal.record(entry);
@@ -2366,6 +2378,14 @@ function App({ data }: { data: Scan }) {
                 visit={visit}
                 issues={modal.issues ?? []}
                 map={map}
+                repair={(id, value) =>
+                  M({
+                    type: "repairFolder",
+                    title: tr("更改本地模组目录名？"),
+                    id,
+                    value,
+                  })
+                }
                 promote={(id) =>
                   M({
                     type: "promote",
@@ -2376,6 +2396,15 @@ function App({ data }: { data: Scan }) {
                 }
               />
             </>
+          )}
+          {modal.type === "repairFolder" && (
+            <p>
+              {tr(
+                "仅重命名本地目录，并同步更新启动器中的方案、收藏和依赖。模组文件、标题和存档保持不变。",
+              )}
+              <br />
+              {map.get(modal.id!)?.folder} → {modal.value}
+            </p>
           )}
           {modal.type === "promote" && (
             <p>

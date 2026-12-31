@@ -96,6 +96,7 @@ import {
   defaultSlot,
   steamHint,
   forgetCampaign,
+  renameLocalId,
   launchProfile,
   slotId,
   Slot,
@@ -509,13 +510,52 @@ describe("profiles", () => {
   });
   it("distinguishes required dependencies and inferred buff providers from vanilla", () => {
     const a = { ...items[0], refs: ["buffs:b", "buffs:base"] },
-      b = { ...items[1], symbols: ["buffs:b", "buffs:base"] };
+      b = { ...items[2], symbols: ["buffs:b", "buffs:base"] };
     const result = conflicts(
       { ...data, items: [a, b], baseBuffs: ["buffs:base"] },
       { ...profile, ids: [a.id] },
       { [a.id]: [b.id] },
     );
     expect(result.map((x) => x.type)).toEqual(["前置", "疑似前置"]);
+  });
+  it("preserves exact titles and remaps the local ID throughout settings", () => {
+    const m = mod("l:hero", " Hero ");
+    m.title = "Hero";
+    expect(readProfile({ version: 1, mods: [m.launch] }, [m]).ids).toEqual([
+      m.id,
+    ]);
+    const s = initial(data);
+    s.profiles = [
+      {
+        ...profile,
+        ids: [m.id],
+        libraryOrder: [m.id],
+        locked: [m.id],
+        before: [[m.id, "s:123"]],
+        groups: [{ name: "g", ids: [m.id] }],
+        cover: m.id,
+        sources: { [m.id]: { title: m.title, version: "1" } },
+      },
+    ];
+    s.dependencies = { [m.id]: ["s:123"], "s:456": [m.id] };
+    s.fav = [m.id];
+    const next = renameLocalId(s, m.id, "l:new");
+    expect(JSON.stringify(next)).not.toContain(m.id);
+    expect(next.dependencies["s:456"]).toEqual(["l:new"]);
+    expect(next.profiles[0].sources?.["l:new"].title).toBe("Hero");
+    expect(s.profiles[0].ids).toEqual([m.id]);
+  });
+  it("distinguishes inactive copies, shared metadata and dual activation", () => {
+    const a = { ...items[1], refs: ["buffs:b"], published: "123" },
+      b = { ...items[0], symbols: ["buffs:b"] },
+      c = { ...items[2], published: "123" };
+    const check = (ids: string[]) =>
+      conflicts({ ...data, items: [a, b, c] }, { ...profile, ids }, {}).map(
+        (i) => i.type,
+      );
+    expect(check([a.id])).toEqual([]);
+    expect(check([a.id, b.id])).toEqual(["本地与工坊版本同时启用", "覆盖"]);
+    expect(check([a.id, c.id])).toEqual(["本地模组共用工坊 ID"]);
   });
   it("rejects bad imports", () =>
     expect(() => readProfile({ version: 2, mods: [] }, items)).toThrow());

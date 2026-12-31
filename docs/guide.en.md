@@ -1,6 +1,6 @@
 # Darkest Mod Studio · Illustrated user guide
 
-[Project home](../README.en.md) · [简体中文手册](guide.zh-CN.md) · [Download v0.1.10](https://github.com/harlan-pz/darkest-mod-studio/releases/tag/v0.1.10)
+[Project home](../README.en.md) · [简体中文手册](guide.zh-CN.md) · [Download v0.1.11](https://github.com/harlan-pz/darkest-mod-studio/releases/tag/v0.1.11)
 
 For the Steam edition of **Darkest Dungeon I** on Windows x64. Screenshots show the v0.1.6 and v0.1.7 interfaces with fictional campaigns, sample mods, illustrative values and icons. Click an image to enlarge it. Install the game, DLC and mods separately.
 
@@ -30,14 +30,14 @@ For the Steam edition of **Darkest Dungeon I** on Windows x64. Screenshots show 
 [Contents](#contents) · [简体中文](guide.zh-CN.md#setup)
 
 1. Install Darkest Dungeon I. Sign in to the Steam account you play on and let game and Workshop downloads finish. Run the game once through Steam, exit normally and wait for Steam Cloud.
-2. Expand **Assets** on the [release page](https://github.com/harlan-pz/darkest-mod-studio/releases/tag/v0.1.10). The file ending in `-x64-setup.exe` offers English and Simplified Chinese. The installer needs internet access if it has to install WebView2. For the standalone app, download `Darkest-Mod-Studio-0.1.10.exe`. Both use the same local settings.
-3. This build is **unsigned**. In the download folder, open PowerShell and run `Get-FileHash .\Darkest-Mod-Studio-0.1.10.exe -Algorithm SHA256`. Substitute the installer filename if needed. Compare the value with the corresponding line in the release’s `SHA256SUMS.txt`. A match checks file integrity only.
+2. Expand **Assets** on the [release page](https://github.com/harlan-pz/darkest-mod-studio/releases/tag/v0.1.11). The file ending in `-x64-setup.exe` offers English and Simplified Chinese. The installer needs internet access if it has to install WebView2. For the standalone app, download `Darkest-Mod-Studio-0.1.11.exe`. Both use the same local settings.
+3. This build is **unsigned**. In the download folder, open PowerShell and run `Get-FileHash .\Darkest-Mod-Studio-0.1.11.exe -Algorithm SHA256`. Substitute the installer filename if needed. Compare the value with the corresponding line in the release’s `SHA256SUMS.txt`. A match checks file integrity only.
 4. Studio scans Steam libraries automatically. If detection fails, click **Choose game folder** and select the Steam library containing the game, its `steamapps` folder or `DarkestDungeon`. Cancelling or choosing an invalid folder preserves your previous setting. Click **English** at the top right to switch from Chinese. This preference is independent of the game and installer. Preset names, aliases and original mod text stay as written.
 5. Check **Settings → Game setup** for Steam, account, game, Workshop and campaign status. Open or change the folder here, or pick **Use auto-detection** after a manual override. Click **Rescan** after switching accounts, installing content or updating mods. Check cloud sync in Steam itself.
 
 ![Game setup, library paths, launcher data and scan log in the lower half of Settings](screenshots/environment-en.png)
 
-Close older versions before upgrading. The first scan backs up existing settings to `%LOCALAPPDATA%\DarkestModStudio\upgrades\before-0.1.10`. To roll back, close all versions, copy your current settings somewhere safe, then copy the backed-up `studio.json` into the [data folder](#settings). Restore campaign progress separately from a [full slot backup](#backups).
+Close older versions before upgrading. The first scan backs up existing settings to `%LOCALAPPDATA%\DarkestModStudio\upgrades\before-0.1.11`. To roll back, close all versions, copy your current settings somewhere safe, then copy the backed-up `studio.json` into the [data folder](#settings). Restore campaign progress separately from a [full slot backup](#backups).
 
 <a id="campaigns"></a>
 
@@ -288,7 +288,7 @@ Choose **Mod library → Export** or **Presets → Export order / pack**. Check 
 
 **Matching titles and missing entries**　Expand the lists in the export preview to check local folders, Workshop IDs and missing items. Missing mods stay in the list. Archives, notes and nested backup projects stay inside their parent mod. When installing local copies, review the proposed folders and titles. Only installation copies are renamed.
 
-**Space and trust**　Use 0.1.10 or later on both ends. ZIP, 7z and folder imports support bundled programs too. Review the selected mods and confirm trust for programs, scripts or DME content. Changing the selection resets your confirmation. Import does not run bundled programs. Checksums verify file integrity.
+**Space and trust**　Use 0.1.10 or later on both ends for large packs. ZIP, 7z and folder imports support bundled programs too. Review the selected mods and confirm trust for programs, scripts or DME content. Changing the selection resets your confirmation. Import does not run bundled programs. Checksums verify file integrity.
 
 There are no fixed pack limits on file size, total unpacked size, file count or mod count. Available resources and file system limits still apply. Allow space for extraction on the temporary drive and for the selected mods on the game drive. If both use the same drive, allow room for both copies. You can monitor or cancel a transfer. After cancelling installation, close the preview to release the extracted files.
 
@@ -427,6 +427,22 @@ Open **Tools → Launch diagnostics** and select the relevant estate and timesta
 | app.log | Game errors and their frequency. Zero errors can coexist with skipped mods. |
 
 **Follow the example**　The saved list is 9/9 and mounts are 8/9. **Missing** and **Skipped** both identify Expedition Notes. Follow recognized mod links back to the library to check the source and ID. Verify subscription, enabled state, downloads and DLC on the current Steam account. Let downloads finish, rescan, relaunch from Campaigns and check the newest record.
+
+### When the game skips a mod
+
+**Skipped** means the game did not apply that entry from this launch’s loadout. Check the source first.
+
+- **Local mod**　Rescan after upgrading. Studio preserves spaces at both ends of the title in `project.xml`. Leave the title intact. If a folder warning appears, close the game and select **Fix folder name** during the launch check. Review the new name. Studio renames the folder and updates presets, groups, covers, sorting rules, favorites and dependencies. Mod contents and saves stay intact. Update manually configured paths in other tools. For new installations, check the proposed folder in the import preview.
+- **Workshop mod**　A folder can remain after you unsubscribe. Check subscriptions, enabled state and download progress on the current Steam account. Rescan when downloads finish.
+- **Verify the result**　Launch again and open the newest record. A DME snapshot from that launch lets you verify names, sources and order.
+
+### Reading static checks
+
+Expand **Static checks · launch allowed** to review unresolved references, differences in case or spacing and unverified entries. If a file could not be read, check that file first. Manually required dependencies still apply. Avoid enabling both a customized local mod and its Workshop copy based on a hint alone. Two local mods can share a Workshop ID even when their contents differ.
+
+### After an unexpected exit
+
+Diagnostics and exported reports include runtime and exit codes. A complete log with a startup marker, under 60 seconds of runtime and no sign of entering town or a dungeon can indicate a startup crash. If you reached town or a dungeon, record what you did just before the exit. If the game had begun shutdown, check your progress the next time you load the save. Studio shows a general message when the evidence is inconclusive. Keep `app.log` before relaunching. An exit code alone cannot identify the phase or cause.
 
 Pre-launch checks also cover manifests, dependencies, starting templates and directories. When a comparable record exists for the account, slot and estate, Studio can flag changes to versions, paths, file sizes and modification times. Manual changes can trigger these warnings. Studio leaves updates to you.
 

@@ -15,6 +15,9 @@ import type { Mod } from "./model";
 import {
   Checks,
   LaunchDetails,
+  skippedReason,
+  exitCodeText,
+  exitNotice,
   summary,
   type Issue,
   type Report,
@@ -77,6 +80,7 @@ export function useJournal(account: number) {
 export function reportText(entry: Entry, items: Mod[]) {
   const names = new Map(items.map((m) => [m.id, m.title]));
   const report = entry.report;
+  const notice = report && exitNotice(report);
   const comparison = (name: string, c: Report["actual"]) =>
     name +
     " · " +
@@ -92,6 +96,13 @@ export function reportText(entry: Entry, items: Mod[]) {
     "Darkest Mod Studio · " + new Date(entry.time).toISOString(),
     "Steam " + (entry.index + 1) + " · " + entry.estate + " · " + entry.plan,
     journalLabel(entry),
+    ...(notice ? [notice.hint] : []),
+    ...(report?.elapsedSeconds != null
+      ? [tr("运行时长") + " · " + report.elapsedSeconds + tr(" 秒")]
+      : []),
+    ...(report?.exitCode != null
+      ? [tr("游戏退出码") + " · " + exitCodeText(report.exitCode)]
+      : []),
     "DLC · " + (entry.dlc?.join(", ") ?? "—"),
     ...entry.issues.map(
       (i) =>
@@ -106,9 +117,6 @@ export function reportText(entry: Entry, items: Mod[]) {
     ),
     ...(report
       ? [
-          ...(report.exitCode != null
-            ? [tr("游戏退出码") + " · " + report.exitCode]
-            : []),
           comparison(tr("实际挂载 · DME"), report.actual),
           comparison(tr("存档记录"), report.persisted),
           ...(report.profile
@@ -118,7 +126,9 @@ export function reportText(entry: Entry, items: Mod[]) {
                   report.profile.applied +
                   "/" +
                   entry.ids.length,
-                ...report.profile.skipped,
+                ...report.profile.skipped.map(
+                  (s) => s + " · " + skippedReason(s),
+                ),
               ]
             : []),
           ...Object.entries(report.errors.messages).map(

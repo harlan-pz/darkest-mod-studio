@@ -95,8 +95,8 @@ export function findDiagnosticOwner(text: string, items: Mod[]) {
       ? path.includes("workshop/content/262060/" + m.folder + "/") ||
         path.includes("'" + m.launch.name + "' (steam)")
       : path.includes("/mods/" + m.folder.toLowerCase() + "/") ||
-        path.includes(
-          "'" + m.launch.name.toLowerCase() + "' (mod_local_source)",
+        [m.launch.name, m.title].some((name) =>
+          path.includes("'" + name.toLowerCase() + "' (mod_local_source)"),
         ),
   );
   return matches.length === 1 ? matches[0] : undefined;

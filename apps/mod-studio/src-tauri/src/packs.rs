@@ -444,6 +444,9 @@ fn prepare_job(loc: &Locations, paths: &[PathBuf], job: &mut Job) -> R<Batch> {
             if steam.is_some() {
                 folder = format!("Workshop-{folder}")
             }
+            if !folder.is_ascii() && !catalog.contains_key(&format!("l:{folder}")) {
+                folder = catalog::compatible_folder(&folder);
+            }
             let lookup = origin.is_none() && counts[&original_title.to_lowercase()] == 1;
             let dest = destinations.resolve(&folder, &original_title, lookup, job)?;
             folder = dest.folder;
@@ -853,6 +856,49 @@ mod tests {
         }
         zip.finish().unwrap();
         p
+    }
+    #[test]
+    #[ignore = "read a light archive from DMS_LIGHT_FIXTURE in temporary staging only"]
+    fn preview_light_launch_names() {
+        let tmp = tempfile::tempdir().unwrap();
+        let loc = isolated(tmp.path());
+        let path = PathBuf::from(std::env::var_os("DMS_LIGHT_FIXTURE").unwrap());
+        assert_eq!(extension(&path), "dmspack");
+        let batch = prepare(&loc, &[path]).unwrap();
+        let mut items = Catalog::new();
+        for row in &batch.rows {
+            assert!(row.folder.is_ascii());
+            let (_, entry) = catalog::scan_one(&row.source, false, &loc, &Value::Null).unwrap();
+            assert!(items.insert(row.id.clone(), entry).is_none());
+        }
+        let ids: Vec<String> = batch.info["profile"]["ids"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(Value::as_str)
+            .filter(|id| id.starts_with("l:"))
+            .map(|id| batch.info["aliases"][id].as_str().unwrap().to_owned())
+            .collect();
+        assert_eq!(ids.len(), items.len());
+        let opts = build_options(&items, &ids).unwrap();
+        println!("OPTIONS={opts}");
+        assert!(!loc.game.join("mods").exists());
+    }
+    #[test]
+    fn non_ascii_folder_install_preserves_title_and_reimport() {
+        let tmp = tempfile::tempdir().unwrap();
+        let loc = isolated(tmp.path());
+        let folder = tmp.path().join("Test——End");
+        toy(&folder, " Hero ", "content");
+        let batch = prepare(&loc, std::slice::from_ref(&folder)).unwrap();
+        let id = batch.rows[0].id.clone();
+        assert!(id.is_ascii());
+        install(&loc, &batch, std::slice::from_ref(&id)).unwrap();
+        let (items, _) = catalog::scan(&loc);
+        assert_eq!(items[&id].launch["name"], " Hero ");
+        let repeat = prepare(&loc, &[folder]).unwrap();
+        assert_eq!(repeat.rows[0].id, id);
+        assert_eq!(repeat.info["rows"][0]["status"], "same");
     }
     #[test]
     fn folder_and_zip_update_are_explicit_and_rollback_on_races() {

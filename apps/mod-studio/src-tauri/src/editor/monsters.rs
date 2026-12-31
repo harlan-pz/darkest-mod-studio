@@ -47,11 +47,18 @@ pub(crate) fn fields(s: &str) -> Value {
                 values.clear();
             }
             let Some(field) = next else { break };
-            let len = field.find(char::is_whitespace).unwrap_or(field.len());
+            let len = field
+                .find(|c: char| c.is_whitespace() || c == '"' || c == '“')
+                .unwrap_or(field.len());
             key = &field[..len];
             rest = &field[len..];
-        } else if let Some(q) = rest.strip_prefix('"') {
-            let Some((id, tail)) = q.split_once('"') else {
+        } else if rest.starts_with(['"', '“']) {
+            let (q, end_quote) = if let Some(q) = rest.strip_prefix('“') {
+                (q, '”')
+            } else {
+                (&rest[1..], '"')
+            };
+            let Some((id, tail)) = q.split_once(end_quote) else {
                 break;
             };
             if !id.is_empty() {

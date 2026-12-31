@@ -1216,7 +1216,13 @@ dialog section > .flex:first-child {
   line-height: 1.55;
   padding-right: 6px;
 }
-.launchChecks > div {
+.launchChecks summary {
+  cursor: pointer;
+  padding: 10px 0;
+  color: var(--gold);
+}
+.launchChecks > div,
+.launchChecks details > div {
   padding: 10px 0;
   border-top: 1px solid var(--line);
 }

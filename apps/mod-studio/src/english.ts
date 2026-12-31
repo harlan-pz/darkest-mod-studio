@@ -145,9 +145,44 @@ export const english: Readonly<Record<string, string>> = {
   开局模板: "Starting template",
   启动检查未发现异常: "No launch issues detected",
   "移至 mods 顶层": "Move to top level of mods",
+  该目录名已被其他方案使用: "Another preset already uses this folder name.",
+  "目录名可能导致游戏跳过此模组，建议改为":
+    "The game may skip this folder. Suggested name",
+  修复目录名: "Fix folder name",
+  "更改本地模组目录名？": "Rename this local mod folder?",
+  "仅重命名本地目录，并同步更新启动器中的方案、收藏和依赖。模组文件、标题和存档保持不变。":
+    "Rename the local folder and update presets, favorites and dependencies. Mod files, titles and saves will stay unchanged.",
+  本地与工坊版本同时启用: "Local and Workshop copies enabled",
+  "本地模组共用工坊 ID": "Local mods share a Workshop ID",
+  "未启用的模组中有同名定义，需核对":
+    "Matching definition in an inactive mod. Verify before enabling",
+  未解析的引用: "Unresolved references",
+  "部分文件无法读取，引用未核实": "Incomplete scan. References unverified",
+  引用与已启用定义的大小写或空格不同:
+    "Case or spacing differs from an active definition",
+  "静态检查线索，不阻止启动": "Static checks · launch allowed",
+  "引用未匹配可能与版本、拼写或解析范围有关，不能据此认定文件缺失。请勿仅凭提示同时启用两个版本。":
+    "Check versions and spelling. Scanning limits can also leave references unresolved. This does not prove files are missing. Avoid enabling both copies based on these hints alone.",
+  "本次未应用。游戏未识别本地模组，请核对目录名和 project.xml 标题，重新扫描。":
+    "Not applied. The game did not recognize this local mod. Check the folder name and project.xml title, then rescan.",
+  "本次未应用。游戏未识别工坊项目，请核对订阅、下载和启用状态。":
+    "Not applied. The game did not recognize this Workshop item. Check that it is subscribed, downloaded and enabled.",
   "开局未完成，请重新扫描并检查备份":
     "Incomplete opening. Rescan and check backups.",
   游戏异常退出: "Game exited unexpectedly",
+  游戏退出时发生异常: "An error occurred during shutdown",
+  "日志显示游戏已开始清理资源。如果你刚刚主动退出，下次读档时请核对进度。":
+    "The log shows that the game had started releasing resources. If you chose to quit, check your progress the next time you load this save.",
+  游戏疑似在启动时闪退: "Possible crash during startup",
+  "游戏启动后很快结束，日志中未见进入城镇或地牢的记录。请先查看启动检查和游戏日志。":
+    "The game closed shortly after launch. The log does not show entry into town or a dungeon. Review the launch checks and game log first.",
+  进入游戏后异常退出: "Game exited unexpectedly after loading",
+  "游戏已进入城镇或地牢，日志中未见完整的退出记录。请保留 app.log，并记录退出前的操作。":
+    "The game reached town or a dungeon. The log lacks a complete shutdown sequence. Keep app.log and note what you were doing before the game closed.",
+  "现有记录无法判断异常发生在哪个阶段。请在再次启动前保留 app.log。":
+    "The available records do not show when the error occurred. Save a copy of app.log before relaunching.",
+  "Windows 检测到堆内存损坏": "Windows detected heap corruption",
+  运行时长: "Session duration",
   实际挂载与方案不一致: "Mounted mods differ from the preset",
   存档列表与方案不一致: "Saved mods differ from the preset",
   清单未完整应用: "Preset applied only in part",

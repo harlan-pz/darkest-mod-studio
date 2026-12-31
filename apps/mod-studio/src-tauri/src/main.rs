@@ -47,10 +47,12 @@ fn atomic(dst: &Path, data: &str) -> Result<(), String> {
     fs::rename(tmp, dst).map_err(err)
 }
 #[tauri::command]
-fn save_data(mut data: Value, state: State<Data>) -> Reply {
+fn save_data(data: Value, state: State<Data>) -> Reply {
     let _lock = state.ops.lock().map_err(err)?;
-    let root = home()?;
-    protection::protect(&root)?;
+    write_settings(&home()?, data)
+}
+fn write_settings(root: &Path, mut data: Value) -> Reply {
+    protection::protect(root)?;
 
     let p = root.join("studio.json");
     if !data["profiles"].is_array() || data["version"] != 1 {
@@ -283,7 +285,10 @@ fn start(
     if saved["recovery"].is_string() {
         return Err("未完成的开局只能备份、清空或恢复".into());
     }
-    if !checks::identity(items, ids).is_empty() {
+    if checks::identity(items, ids)
+        .iter()
+        .any(|issue| issue["block"] == true)
+    {
         return Err("请先处理嵌套目录或同名模组".into());
     }
     let exe = l.game.join("_windows/win64/Darkest.exe");
@@ -347,6 +352,7 @@ fn start(
     };
     let pid = child.id();
     *state.session.lock().map_err(err)? = Some(monitor::Session {
+        started: std::time::Instant::now(),
         child,
         slot,
         game: l.game.clone(),
@@ -480,6 +486,18 @@ fn promote_nested(id: String, state: State<Data>) -> Reply {
     catalog::promote(&catalog::locations()?, items.get(&id).ok_or("找不到模组")?)?;
     Ok(json!(true))
 }
+#[tauri::command]
+fn repair_folder(id: String, target: String, data: Value, state: State<Data>) -> Reply {
+    let _lock = state.ops.lock().map_err(err)?;
+    idle()?;
+    let items = state.items.lock().map_err(err)?;
+    let loc = catalog::locations()?;
+    if items.contains_key(&format!("l:{target}")) {
+        return Err("顶层已有同名目录，请先更名".into());
+    }
+    let item = items.get(&id).ok_or("找不到模组")?;
+    catalog::repair_folder(&loc, item, &target, || write_settings(&loc.home, data))
+}
 fn launch_report(text: &str, file: &str) -> Option<Value> {
     let mut skipped = vec![];
     for line in text.lines() {
@@ -546,6 +564,7 @@ fn main() {
             operate,
             reveal,
             promote_nested,
+            repair_folder,
             protection::export_diagnostic,
             protection::workshop_status,
             monitor::launch_result

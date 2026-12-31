@@ -2,11 +2,11 @@
 
 [MIT](LICENSE) · [Code signing policy](SIGNING.md) · [Privacy](SIGNING.md#privacy-policy) · [Windows builds](https://github.com/harlan-pz/darkest-mod-studio/actions/workflows/windows.yml)
 
-简体中文 · [English](README.en.md)　|　[下载 v0.1.10 · Windows x64](https://github.com/harlan-pz/darkest-mod-studio/releases/tag/v0.1.10) · [发布记录](https://github.com/harlan-pz/darkest-mod-studio/releases)
+简体中文 · [English](README.en.md)　|　[下载 v0.1.11 · Windows x64](https://github.com/harlan-pz/darkest-mod-studio/releases/tag/v0.1.11) · [发布记录](https://github.com/harlan-pz/darkest-mod-studio/releases)
 
 为《暗黑地牢 1》Steam 版制作的非官方桌面启动器。把常用的几十个模组排好顺序，保存成一套方案。下次开局只需选中方案和空槽，已有战役也可以各用一套模组。
 
-**[完整中文图文手册](docs/guide.zh-CN.md)** · [English user guide](docs/guide.en.md)　|　v0.1.10 · 20 节 · 每种语言 35 张截图
+**[完整中文图文手册](docs/guide.zh-CN.md)** · [English user guide](docs/guide.en.md)　|　v0.1.11 · 20 节 · 每种语言 35 张截图
 
 [新建战役与 Strong Start](docs/guide.zh-CN.md#start) · [切换战役方案](docs/guide.zh-CN.md#campaigns) · [智能排序](docs/guide.zh-CN.md#sort) · [导出整合包](docs/guide.zh-CN.md#export) · [安装与导入](docs/guide.zh-CN.md#import) · [存档修改](docs/guide.zh-CN.md#editor) · [备份恢复](docs/guide.zh-CN.md#backups) · [启动诊断](docs/guide.zh-CN.md#diagnostics)
 
@@ -16,25 +16,29 @@
 
 ## 下载与更新
 
-在 [v0.1.10 发布页](https://github.com/harlan-pz/darkest-mod-studio/releases/tag/v0.1.10) 的 **Assets** 下下载 [Darkest-Mod-Studio-0.1.10-x64-setup.exe](https://github.com/harlan-pz/darkest-mod-studio/releases/download/v0.1.10/Darkest-Mod-Studio-0.1.10-x64-setup.exe)。本版**未签名**，Windows 可能会提示发布者未知。要核对下载是否完整，在下载目录打开 PowerShell，运行以下命令，将结果与 [SHA256SUMS.txt](https://github.com/harlan-pz/darkest-mod-studio/releases/download/v0.1.10/SHA256SUMS.txt) 比较。校验值不能证明发布者身份。
+在 [v0.1.11 发布页](https://github.com/harlan-pz/darkest-mod-studio/releases/tag/v0.1.11) 的 **Assets** 下下载 [Darkest-Mod-Studio-0.1.11-x64-setup.exe](https://github.com/harlan-pz/darkest-mod-studio/releases/download/v0.1.11/Darkest-Mod-Studio-0.1.11-x64-setup.exe)。本版**未签名**，Windows 可能会提示发布者未知。要核对下载是否完整，在下载目录打开 PowerShell，运行以下命令，将结果与 [SHA256SUMS.txt](https://github.com/harlan-pz/darkest-mod-studio/releases/download/v0.1.11/SHA256SUMS.txt) 比较。校验值不能证明发布者身份。
 
 ```powershell
-Get-FileHash .\Darkest-Mod-Studio-0.1.10-x64-setup.exe -Algorithm SHA256
+Get-FileHash .\Darkest-Mod-Studio-0.1.11-x64-setup.exe -Algorithm SHA256
 ```
 
 **旧档读不出来？** 0.1.1 修复了部分战役含子目录时无法读取的问题。保留 `backup`、`plot_crimson_court_1`、`plot_crimson_court_2` 等目录，等 Steam 云同步完成后点击 **重新扫描**。启动器从槽位根目录识别当前战役，整槽备份和恢复会保留子目录。如果只剩自动备份，启动器不会把它当作当前战役或允许在该槽新建战役。
 
-## 0.1.10 使用提示
+## 0.1.11 使用提示
 
-[查看本版更新说明](release/notes/v0.1.10.md) · [历次更新](https://github.com/harlan-pz/darkest-mod-studio/releases)
+[查看本版更新说明](release/notes/v0.1.11.md) · [历次更新](https://github.com/harlan-pz/darkest-mod-studio/releases)
 
-同名模组可以一起导出。压缩包和备份目录可原样保留，缺失项只保留清单。整合包不再设置文件大小、总容量或数量的固定上限。建议分享双方都升级到 0.1.10。
+**本地模组被跳过？** 升级后重新扫描。启动器会保留 XML 标题首尾的空格。若启动检查提示目录名可能导致漏载，退出游戏，点 **修复目录名** 并核对新旧名称。已有方案和排序会随目录名更新。
+
+**看到缺少前置或异常退出提示？** 先区分手动指定的前置和折叠的静态检查线索。保留本地修改版时，无需仅因提示就启用工坊原版。[启动诊断](docs/guide.zh-CN.md#diagnostics) 会区分疑似启动闪退、进入游戏后异常和退出时异常，并显示运行时长与退出码。
+
+同名模组可以一起导出。压缩包和备份目录可原样保留，缺失项只保留清单。整合包不再设置文件大小、总容量或数量的固定上限。
 
 整合包默认跳过 BAT、EXE、DLL 等文件，可按需包含。导出前可查看文件数和可用空间、更改目录。传输时可查看进度和取消。
 
 - 本版内置 DME 1.0.4。已有旧引擎时，请退出游戏并备份战役，在 **引擎扩展** 先卸载旧版、恢复原版，再安装新版。配合 Random Trinkets 1.0.4 可在领取前查看宝箱和任务饰品词条。
 - 打开**设置**，点击右上角的 **GitHub** 查看项目源码，或点击**使用说明**打开与当前界面语言对应的[图文手册](docs/guide.zh-CN.md#settings)。
-- 也可以下载 [免安装版](https://github.com/harlan-pz/darkest-mod-studio/releases/download/v0.1.10/Darkest-Mod-Studio-0.1.10.exe)。两种版本共用本机配置。升级前退出旧版，新版首次扫描会将旧配置备份到 `%LOCALAPPDATA%\DarkestModStudio\upgrades\before-0.1.10`。
+- 也可以下载 [免安装版](https://github.com/harlan-pz/darkest-mod-studio/releases/download/v0.1.11/Darkest-Mod-Studio-0.1.11.exe)。两种版本共用本机配置。升级前退出旧版，新版首次扫描会将旧配置备份到 `%LOCALAPPDATA%\DarkestModStudio\upgrades\before-0.1.11`。
 - 所有启动都在战役大厅最后确认。新战役默认选中当前难度可用的已安装 DLC。自定义开局通过 Steam 的存储接口写入空槽。请先登录 Steam 并等待同步完成。
 - **智能排序** 可以预览优先级、锁定位置、调整补丁规则。排序建议不能保证模组兼容。**导出** 默认仅分享启用项，可改为完整库排序。支持排序 JSON、轻量整合包、完整离线整合包。只分享获准分发的文件，谨慎安装包含脚本的模组。
 - 缺失的工坊模组可从大厅或方案页打开订阅，下载完成后重新扫描。启动前检查工坊就绪状态并提示模组变动。**启动诊断** 可以核对清单、存档和日志，导出报告。实际挂载核对需要 DME 1.0.4。分享前请检查日志内容。

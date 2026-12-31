@@ -47,6 +47,51 @@ pub fn json_file(p: &Path) -> Option<Value> {
     }
     serde_json::from_slice(&fs::read(p).ok()?).ok()
 }
+// Only game resources use legacy encodings. Keep settings, archives and saves strict.
+pub(crate) fn resource_text(path: &Path) -> Option<String> {
+    let bytes = fs::read(path).ok()?;
+    let (encoding, skip) =
+        encoding_rs::Encoding::for_bom(&bytes).unwrap_or((&encoding_rs::UTF_8, 0));
+    let body = &bytes[skip..];
+    let text = encoding
+        .decode_without_bom_handling_and_without_replacement(body)
+        .or_else(|| {
+            if skip == 0 {
+                encoding_rs::GBK.decode_without_bom_handling_and_without_replacement(body)
+            } else {
+                None
+            }
+        })?;
+    (!text.contains('\0')).then(|| text.into_owned())
+}
+pub(crate) fn resource_json(path: &Path) -> Option<Value> {
+    if fs::metadata(path).ok()?.len() > 16_000_000 {
+        return None;
+    }
+    serde_json::from_str(&resource_text(path)?).ok()
+}
+
+// DD1's Windows local mod discovery can skip non-ASCII directories even if
+// project.xml is readable. Keep the XML title untouched.
+pub(crate) fn compatible_folder(folder: &str) -> String {
+    if folder.is_ascii() {
+        return folder.to_owned();
+    }
+    use sha2::{Digest, Sha256};
+    let clean: String = folder
+        .chars()
+        .take(120)
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | ' ') {
+                c
+            } else {
+                '-'
+            }
+        })
+        .collect();
+    let hash = format!("{:x}", Sha256::digest(folder.as_bytes()));
+    format!("DMS-{}-{}", clean.trim_matches([' ', '-']), &hash[..10])
+}
 pub(crate) fn scan_one(
     p: &Path,
     steam: bool,
@@ -150,8 +195,10 @@ pub(crate) fn scan_one(
             }
             _ => {}
         }
-        if key.ends_with(".buffs.json") || key.ends_with(".entries.trinkets.json") {
-            if let Some(v) = json_file(path) {
+        if (key.starts_with("shared/") && key.ends_with(".buffs.json"))
+            || (key.starts_with("trinkets/") && key.ends_with(".entries.trinkets.json"))
+        {
+            if let Some(v) = resource_json(path) {
                 for k in ["buffs", "entries"] {
                     for obj in v[k].as_array().into_iter().flatten() {
                         if let Some(name) = obj["id"].as_str() {
@@ -237,7 +284,7 @@ pub(crate) fn scan_one(
     let launch = if steam {
         json!({"name":folder,"source":"Steam"})
     } else {
-        json!({"name":title,"source":"mod_local_source"})
+        json!({"name":x.title,"source":"mod_local_source"})
     };
     let starting: Vec<_> = files
         .iter()
@@ -316,6 +363,43 @@ pub fn scan(loc: &Locations) -> (Catalog, Vec<String>) {
         }
     }
     (items, notes)
+}
+
+pub fn repair_folder(
+    loc: &Locations,
+    item: &Entry,
+    target: &str,
+    save: impl FnOnce() -> Reply,
+) -> Reply {
+    let local = loc.game.join("mods");
+    let folder = item
+        .root
+        .file_name()
+        .and_then(|s| s.to_str())
+        .ok_or("无效目录")?;
+    if item.root.parent() != Some(local.as_path())
+        || item.launch["source"] != "mod_local_source"
+        || folder.is_ascii()
+        || compatible_folder(folder) != target
+    {
+        return Err("模组目录已变化，请重新扫描".into());
+    }
+    saves::plain(&local)?;
+    saves::plain(&item.root)?;
+    saves::plain(&item.root.join("project.xml"))?;
+    let (_, fresh) = scan_one(&item.root, false, loc, &Value::Null)?;
+    if fresh.launch != item.launch || fresh.record["revision"] != item.record["revision"] {
+        return Err("模组目录已变化，请重新扫描".into());
+    }
+    let dest = local.join(target);
+    if dest.try_exists().map_err(err)? {
+        return Err("顶层已有同名目录，请先更名".into());
+    }
+    fs::rename(&item.root, &dest).map_err(err)?;
+    save().map_err(|reason| match fs::rename(&dest, &item.root) {
+        Ok(()) => reason,
+        Err(e) => format!("{reason} · 无法恢复原目录 {target} · {e}"),
+    })
 }
 
 pub fn promote(loc: &Locations, item: &Entry) -> Result<(), String> {

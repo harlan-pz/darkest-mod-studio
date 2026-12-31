@@ -8,6 +8,7 @@ use std::{
 };
 
 pub struct Session {
+    pub started: std::time::Instant,
     pub child: Child,
     pub game: PathBuf,
     pub slot: PathBuf,
@@ -50,6 +51,37 @@ fn compare(expected: &Value, actual: &Value) -> Value {
     let extra = got.iter().filter(|m| !want.contains(m)).collect::<Vec<_>>();
     json!({"matched":want==got,"count":got.len(),"missing":missing,"extra":extra})
 }
+// The same exit code can occur during loading, play or shutdown. Only use
+// this launch's log. A mount or a save write does not prove the game was playable.
+fn exit_phase(text: &str, complete: bool, seconds: u64) -> Option<&'static str> {
+    let info = text.lines().filter_map(|line| {
+        let (stamp, msg) = line.split_once("] [INFO] [General] ")?;
+        (stamp.starts_with('[') && stamp.len() == 20).then(|| msg.trim())
+    });
+    // The last handler removed on both town and dungeon exits in Steam x64
+    // captures. Other handlers are also removed during loading. PNG errors
+    // may follow this sequence, but later gameplay invalidates the signal.
+    let mut tail = info.clone().rev();
+    if tail.next() == Some("Network::MultiplayerAPI::RemoveGameCommandHandler: Success: 1")
+        && tail.next() == Some("Network::MultiplayerAPI::RemoveGameCommandHandler test 7366256")
+        && tail.next() == Some("Network::MultiplayerAPI::RemoveGameCommandHandler 7366256")
+    {
+        return Some("shutdown");
+    }
+    let mut started = false;
+    for msg in info {
+        match msg {
+            "TownController: m_IsInputActive=1" | "DungeonController: m_IsInputActive=1" => {
+                return Some("gameplay");
+            }
+            "Game started... Windows plinth_main" => started = true,
+            _ => {}
+        }
+    }
+    // Missing middle chunks may contain the controller activation.
+    (started && complete && seconds < 60).then_some("startup")
+}
+
 fn messages(text: &str) -> Value {
     let mut errors = BTreeMap::<String, usize>::new();
     let mut count = 0;
@@ -74,23 +106,30 @@ impl Session {
     pub fn poll(&mut self) -> Reply {
         let pid = self.child.id();
         let exit = self.child.try_wait().map_err(err)?;
+        let elapsed = exit.map(|_| self.started.elapsed().as_secs());
         let log = self.game.join("app.log");
         let mut text = String::new();
+        let mut complete = false;
         if stamp(&log) != self.old_log {
             if let Ok(mut f) = fs::File::open(log) {
                 let mut bytes = vec![];
                 let _ = (&mut f).take(2_000_000).read_to_end(&mut bytes);
                 if let Ok(size) = f.metadata().map(|m| m.len()) {
+                    complete = bytes.len() as u64 == size;
                     if size > 2_000_000 {
                         let _ =
                             f.seek(SeekFrom::Start(2_000_000.max(size.saturating_sub(512_000))));
                         bytes.push(b'\n');
                         let _ = f.take(512_000).read_to_end(&mut bytes);
+                        complete = bytes.len() as u64 == size + 1;
                     }
                 }
                 text = String::from_utf8_lossy(&bytes).replace('\\', "/");
             }
         }
+        let phase = elapsed
+            .filter(|_| exit.is_some_and(|status| !status.success()))
+            .and_then(|seconds| exit_phase(&text, complete, seconds));
         let applied = self
             .file
             .as_ref()
@@ -123,6 +162,7 @@ impl Session {
         let persisted = save.as_ref().map(|s| compare(&self.expected, &s["mods"]));
         Ok(
             json!({"pid":pid,"finished":exit.is_some(),"exitCode":exit.and_then(|s|s.code()),"failed":exit.is_some_and(|s|!s.success()),
+          "exitPhase":phase,"elapsedSeconds":elapsed,
           "account":self.account,"slot":updated,"previousToken":self.previous_token,
           "incomplete":exit.is_some() && fresh && save.is_none(),"expected":self.expected.as_array().map(Vec::len),
           "actual":actual,"persisted":persisted,"profile":applied,"errors":messages(&text)}),
@@ -143,6 +183,60 @@ pub fn launch_result(pid: u32, state: State<Data>) -> Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
+    const START: &str =
+        "[2026-12-30 10:59:46] [INFO] [General] Game started... Windows plinth_main\n";
+    const TOWN: &str = "[2026-12-30 10:59:53] [INFO] [General] TownController: m_IsInputActive=1\n";
+    const CLEANUP: &str = "\
+[2026-12-30 10:59:54] [INFO] [General] Network::MultiplayerAPI::RemoveGameCommandHandler 7366256\r\n\r\n\
+[2026-12-30 10:59:54] [INFO] [General] Network::MultiplayerAPI::RemoveGameCommandHandler test 7366256\r\n\
+[2026-12-30 10:59:54] [INFO] [General] Network::MultiplayerAPI::RemoveGameCommandHandler: Success: 1\r\n";
+
+    #[test]
+    fn shutdown_requires_terminal_cleanup_not_playtime_or_a_single_handler() {
+        let log = format!(
+            "{START}{TOWN}{CLEANUP}[2026-12-30 10:59:54] [ERROR] [General] Error loading PNG\n"
+        );
+        assert_eq!(exit_phase(&log, true, 8), Some("shutdown"));
+        assert_eq!(exit_phase(&log, false, 7200), Some("shutdown"));
+        assert_eq!(
+            exit_phase(&format!("{log}{TOWN}"), true, 9),
+            Some("gameplay")
+        );
+        assert_eq!(
+            exit_phase(&log.replace("7366256", "1667854960"), true, 9),
+            Some("gameplay")
+        );
+    }
+
+    #[test]
+    fn startup_needs_positive_evidence_and_a_complete_short_log() {
+        assert_eq!(exit_phase(START, true, 3), Some("startup"));
+        assert_eq!(exit_phase(START, false, 3), None);
+        assert_eq!(exit_phase(START, true, 60), None);
+        assert_eq!(exit_phase("", true, 2), None);
+        assert_eq!(exit_phase("", false, 7200), None);
+        for town in [TOWN.to_owned(), TOWN.replace("Town", "Dungeon")] {
+            assert_eq!(
+                exit_phase(&format!("{START}{town}"), true, 5),
+                Some("gameplay")
+            );
+        }
+    }
+
+    #[test]
+    #[ignore = "uses local recorded game logs from DMS_LAUNCH_FIXTURE"]
+    fn recorded_exit_phases() {
+        let root = PathBuf::from(std::env::var_os("DMS_LAUNCH_FIXTURE").unwrap());
+        let log = fs::read_to_string(root.join("full25.log")).unwrap();
+        let town = log.find("TownController: m_IsInputActive=1").unwrap();
+        let cleanup = log
+            .rfind("Network::MultiplayerAPI::RemoveGameCommandHandler 7366256")
+            .unwrap();
+        assert_eq!(exit_phase(&log[..town], true, 7), Some("startup"));
+        assert_eq!(exit_phase(&log[..cleanup], true, 13), Some("gameplay"));
+        assert_eq!(exit_phase(&log, true, 14), Some("shutdown"));
+    }
+
     #[test]
     #[ignore = "uses recorded game output from DMS_LAUNCH_FIXTURE"]
     fn recorded_launch_and_resume() {
