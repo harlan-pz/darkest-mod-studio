@@ -4,11 +4,17 @@ use std::io::Write;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
+// Studio owns these files. Large imported libraries can exceed the resource scanner's JSON limit.
+pub fn settings(path: &Path) -> Option<Value> {
+    let file = fs::File::open(path).ok()?;
+    serde_json::from_reader(std::io::BufReader::new(file)).ok()
+}
+
 pub fn protect(root: &Path) -> Result<Option<PathBuf>, String> {
     let prefs = root.join("studio.json");
     let backup = root.join("upgrades").join(format!("before-{VERSION}"));
     if prefs.try_exists().map_err(err)? {
-        let data = catalog::json_file(&prefs)
+        let data = settings(&prefs)
             .ok_or("配置已损坏，已停止写入。请检查 studio.previous.json 或 upgrades 目录")?;
         if data["version"] != 1 || !data["profiles"].is_array() {
             return Err("不兼容的配置版本，已停止写入".into());
@@ -30,9 +36,7 @@ pub fn protect(root: &Path) -> Result<Option<PathBuf>, String> {
             }
             fs::rename(stage.path(), &backup).map_err(err)?;
         }
-        if data["studioVersion"] != VERSION
-            && catalog::json_file(&backup.join("studio.json")).is_none()
-        {
+        if data["studioVersion"] != VERSION && settings(&backup.join("studio.json")).is_none() {
             return Err("升级备份不完整，请检查 upgrades 目录".into());
         }
     }
@@ -84,6 +88,21 @@ pub fn workshop_status(account: u32, ids: Vec<String>) -> Reply {
 mod tests {
     use super::*;
     #[test]
+    fn large_imported_settings_survive_reload_and_upgrade() {
+        let temp = tempfile::tempdir().unwrap();
+        let file = temp.path().join("studio.json");
+        let mut body = r#"{"version":1,"profiles":[],"extra":""#.to_owned();
+        body.push_str(&"x".repeat(16_000_001));
+        body.push_str(r#""}"#);
+        fs::write(&file, body.as_bytes()).unwrap();
+        assert_eq!(settings(&file).unwrap()["version"], 1);
+        let backup = protect(temp.path()).unwrap().unwrap();
+        assert_eq!(
+            fs::read(backup.join("studio.json")).unwrap(),
+            body.as_bytes()
+        );
+    }
+    #[test]
     fn snapshot_once_before_upgrading_and_refuse_damaged_config() {
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path();
@@ -96,10 +115,7 @@ mod tests {
         let backup = protect(root).unwrap().unwrap();
         fs::write(&file, r#"{"version":1,"profiles":[]}"#).unwrap();
         assert_eq!(protect(root).unwrap().unwrap(), backup);
-        assert_eq!(
-            catalog::json_file(&backup.join("studio.json")).unwrap(),
-            original
-        );
+        assert_eq!(settings(&backup.join("studio.json")).unwrap(), original);
         assert_eq!(
             fs::read_to_string(backup.join("game-path.txt")).unwrap(),
             "F:/Games"

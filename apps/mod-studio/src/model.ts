@@ -422,11 +422,7 @@ export function recoverLegacy(p: Profile, items: Mod[]): Profile {
     : { ...p, ids, missing, sources };
 }
 export function readProfile(file: any, items: Mod[]): Profile {
-  if (
-    ![1, 3].includes(file?.version) ||
-    !Array.isArray(file.mods) ||
-    file.mods.length > 10000
-  )
+  if (![1, 3].includes(file?.version) || !Array.isArray(file.mods))
     throw Error(tr("请选择官方 v3 方案或 v1 启动配置"));
   const p = blank(
     String(file.name || tr("导入方案"))

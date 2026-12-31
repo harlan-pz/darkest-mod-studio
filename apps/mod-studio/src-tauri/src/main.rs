@@ -57,7 +57,7 @@ fn save_data(mut data: Value, state: State<Data>) -> Reply {
         return Err("无效的配置".into());
     }
     data["studioVersion"] = json!(env!("CARGO_PKG_VERSION"));
-    if p.exists() && catalog::json_file(&p).is_some() {
+    if p.exists() && protection::settings(&p).is_some() {
         fs::copy(&p, p.with_extension("previous.json")).map_err(err)?;
     }
     atomic(&p, &data.to_string())?;
@@ -96,7 +96,7 @@ fn summary(l: &Locations, items: &Catalog, notes: Vec<String>) -> Value {
     paths.retain(|_, ids| ids.len() > 1);
     let mut n = notes;
     let p = l.home.join("studio.json");
-    let prefs = catalog::json_file(&p);
+    let prefs = protection::settings(&p);
     if p.exists() && prefs.is_none() {
         n.push("配置损坏，请先检查 studio.previous.json".to_owned());
     }

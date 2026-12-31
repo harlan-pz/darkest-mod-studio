@@ -28,16 +28,17 @@ export type Portable = {
   missing: string[];
 };
 const validId = (x: unknown): x is string =>
-  typeof x === "string" && /^(s:[1-9]\d{0,18}|l:[^\0\r\n]{1,512})$/.test(x);
+  typeof x === "string" && /^(s:[1-9]\d{0,18}|l:[^\0\r\n]+)$/.test(x);
 export function portable(
   p: Profile,
   items: Mod[],
   scope: "library" | "enabled" = "library",
 ): Portable {
   const allowed = new Set(p.ids);
+  const ids = [...allowed];
   const included = (id: string) => scope === "library" || allowed.has(id);
   const map = new Map(items.map((m) => [m.id, m]));
-  const mods = libraryOrder(p, items)
+  const mods = libraryOrder({ ...p, ids }, items)
     .filter(included)
     .map((id) => {
       const m = map.get(id);
@@ -55,7 +56,7 @@ export function portable(
     name: p.name,
     note: p.note,
     cover: p.cover && included(p.cover) ? p.cover : undefined,
-    ids: p.ids,
+    ids,
     groups: p.groups
       .map((g) => ({ ...g, ids: g.ids.filter(included) }))
       .filter((g) => g.ids.length),
@@ -77,18 +78,15 @@ export function decode(
     );
   };
   const v = raw as Portable;
-  const list = (l: any): l is string[] =>
-    Array.isArray(l) && l.length <= 10000 && l.every(validId);
+  const list = (l: any): l is string[] => Array.isArray(l) && l.every(validId);
   if (
     v.version !== 1 ||
     typeof v.name !== "string" ||
     !Array.isArray(v.mods) ||
-    v.mods.length > 10000 ||
     !list(v.ids) ||
     !list(v.locked) ||
     !Array.isArray(v.groups) ||
     !Array.isArray(v.before) ||
-    v.before.length > 10000 ||
     !Array.isArray(v.missing) ||
     v.missing.some((x) => typeof x !== "string")
   )
@@ -96,6 +94,21 @@ export function decode(
   const remap = new Map<string, string>(),
     sources: NonNullable<Profile["sources"]> = {};
   const byId = new Map(items.map((m) => [m.id, m]));
+  const byTitle = new Map<string, Mod[]>();
+  for (const mod of items)
+    if (!mod.steam) {
+      const bucket = byTitle.get(mod.title) ?? [];
+      bucket.push(mod);
+      byTitle.set(mod.title, bucket);
+    }
+  const enabled = new Set(v.ids);
+  const reserved = new Set(
+    v.mods.map((row) =>
+      row && Object.hasOwn(aliases, row.id) ? aliases[row.id] : row?.id,
+    ),
+  );
+  const claimed = new Set<string>();
+  const targets = new Set(Object.values(aliases));
   for (const row of v.mods) {
     if (
       !row ||
@@ -107,29 +120,37 @@ export function decode(
       remap.has(row.id)
     )
       invalid();
-    let id = Object.hasOwn(aliases, row.id) ? aliases[row.id] : row.id;
-    if (id === row.id && id.startsWith("l:")) {
-      const same = items.filter((m) => !m.steam && m.title === row.title);
+    const assigned = Object.hasOwn(aliases, row.id);
+    let id = assigned ? aliases[row.id] : row.id;
+    if (!assigned && targets.has(id) && !enabled.has(row.id)) continue;
+    // A native pack target is authoritative even when its ID did not change.
+    if (
+      !assigned &&
+      id.startsWith("l:") &&
+      (byId.get(id)?.title !== row.title || targets.has(id))
+    ) {
+      const same = byTitle.get(row.title) ?? [];
       const guid = row.guid && same.find((m) => m.guid === row.guid);
-      if (byId.get(id)?.title !== row.title) {
-        if (guid || same.length === 1) id = (guid || same[0]).id;
-        else if (byId.has(id) || same.length > 1) {
-          if (v.ids.includes(row.id))
-            throw Error(
-              t(
-                "本地模组重名或目录冲突，请先核对",
-                "Ambiguous local mod or folder collision",
-              ) +
-                " · " +
-                row.title,
-            );
-          continue;
-        }
+      const candidate = guid || (same.length === 1 ? same[0] : undefined);
+      if (
+        candidate &&
+        !reserved.has(candidate.id) &&
+        !claimed.has(candidate.id)
+      )
+        id = candidate.id;
+      else if (byId.has(id) || targets.has(id)) {
+        // Preserve an unresolved reference rather than enabling an unrelated installed folder.
+        if (!enabled.has(row.id)) continue;
+        let suffix = 1;
+        do {
+          id = row.id + " (missing " + suffix++ + ")";
+        } while (byId.has(id) || reserved.has(id) || claimed.has(id));
       }
     }
+    claimed.add(id);
     remap.set(row.id, id);
     sources[id] = {
-      title: row.title,
+      title: assigned ? (byId.get(id)?.title ?? row.title) : row.title,
       version: row.version,
       guid: typeof row.guid === "string" ? row.guid : undefined,
       workshop: id.startsWith("l:")

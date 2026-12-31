@@ -4,9 +4,6 @@ export const english: Readonly<Record<string, string>> = {
   已取消传输: "Transfer cancelled",
   磁盘空间不足: "Insufficient free space",
   "文件已变化，请重新预检": "Files changed. Run the preflight again.",
-  "整合包解压后超过 128 GiB": "Unpacked size exceeds 128 GiB",
-  "整合包超过 100 万个文件": "Pack exceeds 1 million files",
-  "单个文件超过 2 GiB": "A file exceeds 2 GiB",
   请确认信任所选模组中的程序或脚本:
     "Confirm that you trust the programs or scripts in the selected mods.",
   整合包格式或校验值不正确: "Invalid pack structure or checksum mismatch",
@@ -14,15 +11,7 @@ export const english: Readonly<Record<string, string>> = {
   超过整合包大小限制: "Pack size limit exceeded",
   "请选择 ZIP、7z、DMSpack、JSON 或模组文件夹":
     "Select a ZIP, 7z, DMSpack, JSON or mod folder",
-  "未找到有效的 project.xml 或项目过多":
-    "No valid project.xml or too many projects",
-  "模组内部包含其他项目，请分开安装":
-    "Nested projects found. Install them separately.",
-  重复模组标题: "Duplicate mod title",
-  多个本地模组重名: "Ambiguous local mod title",
-  请先整理嵌套模组: "Resolve nested mods first",
-  目标目录已被占用: "Target folder in use",
-  重复目标目录: "Duplicate target folder",
+  "未找到有效的 project.xml": "No valid project.xml found",
   "游戏目录或账号已变化，请重新导入":
     "Game folder or account changed. Import again.",
   "模组在预览后已更改，请重试": "Mod changed after preview. Try again.",

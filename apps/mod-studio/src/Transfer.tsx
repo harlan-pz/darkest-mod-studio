@@ -28,6 +28,9 @@ type Row = {
   status: "steam" | "same" | "update" | "new";
   installed?: string;
   script: boolean;
+  previousTitle?: string;
+  folder: string;
+  sourceFolder: string;
   programCount: number;
   programs: string[];
   size: number;
@@ -56,15 +59,17 @@ export function WorkshopLinks({
   retry?: () => void;
 }) {
   const byId = new Map(d.items.map((x) => [x.id, x]));
+  const subscriptions = d.subscribed ? new Set(d.subscribed) : null;
   const needed = profile.ids.filter(
     (id) =>
       /^s:\d+$/.test(id) &&
-      (!byId.has(id) || (d.subscribed && !d.subscribed.includes(id.slice(2)))),
+      (!byId.has(id) || (subscriptions && !subscriptions.has(id.slice(2)))),
   );
+  const neededSet = new Set(needed);
   const local = [
     ...profile.missing,
     ...profile.ids
-      .filter((id) => !byId.has(id) && !needed.includes(id))
+      .filter((id) => !byId.has(id) && !neededSet.has(id))
       .map((id) => profile.sources?.[id]?.title || id),
   ];
   const key = needed.join(",");
@@ -122,7 +127,7 @@ export function WorkshopLinks({
         {needed.map((id) => {
           const status =
             states[id] ??
-            (d.subscribed && !d.subscribed.includes(id.slice(2))
+            (subscriptions && !subscriptions.has(id.slice(2))
               ? "subscribe"
               : "waiting");
           return (
@@ -483,7 +488,7 @@ export function Transfer({ mode, p, d, close, save, scan, notify }: Props) {
             </button>
             <button
               className="transferChoice"
-              disabled={missing || !p.ids.length}
+              disabled={!p.ids.length}
               onClick={() => output("light")}
             >
               <Package />
@@ -500,7 +505,7 @@ export function Transfer({ mode, p, d, close, save, scan, notify }: Props) {
             </button>
             <button
               className="transferChoice"
-              disabled={missing || !p.ids.length}
+              disabled={!p.ids.length}
               onClick={() => output("full")}
             >
               <ArrowDownToLine />
@@ -518,8 +523,8 @@ export function Transfer({ mode, p, d, close, save, scan, notify }: Props) {
             {missing ? (
               <p className="warning">
                 {t(
-                  "请先补齐启用项再打包",
-                  "Resolve missing mods before packing.",
+                  "缺失项将保留在清单中，可用的模组文件照常打包。",
+                  "Missing mods stay in the list. Available files will be packed.",
                 )}
               </p>
             ) : (
@@ -634,6 +639,20 @@ export function Transfer({ mode, p, d, close, save, scan, notify }: Props) {
                     />
                     <b>
                       {r.title}
+                      {r.previousTitle && (
+                        <span className="programTag">
+                          {t(
+                            "本地副本已区分同名标题，原名",
+                            "Local copy renamed from",
+                          )}{" "}
+                          {r.previousTitle}
+                        </span>
+                      )}
+                      {r.sourceFolder !== r.folder && r.status !== "steam" && (
+                        <span className="programTag">
+                          {t("安装目录", "Install folder")} · {r.folder}
+                        </span>
+                      )}
                       {r.script ? " · Lua/DME" : ""}
                       {r.programCount > 0 && (
                         <span className="programTag">

@@ -1,6 +1,6 @@
 # Darkest Mod Studio · 中文图文手册
 
-[回到首页](../README.md) · [English guide](guide.en.md) · [下载 v0.1.9](https://github.com/harlan-pz/darkest-mod-studio/releases/tag/v0.1.9)
+[回到首页](../README.md) · [English guide](guide.en.md) · [下载 v0.1.10](https://github.com/harlan-pz/darkest-mod-studio/releases/tag/v0.1.10)
 
 适用于《暗黑地牢 1》Steam 版，Windows x64。截图来自 v0.1.6 和 v0.1.7 的实际界面，使用虚构战役、模组、数值和示例图标。点击图片可放大查看。游戏、DLC 和模组需另行安装。
 
@@ -30,14 +30,14 @@
 [目录](#contents) · [English](guide.en.md#setup)
 
 1. 安装《暗黑地牢 1》，登录要用的 Steam 账号，等游戏和工坊下载完成。第一次使用时，先从 Steam 启动一次游戏，正常退出并等云同步结束。
-2. 在[发布页](https://github.com/harlan-pz/darkest-mod-studio/releases/tag/v0.1.9)展开 **Assets**。带 `-x64-setup.exe` 的文件是安装向导，可选中文或英文，缺少 WebView2 时需要联网安装。想直接运行就下载 `Darkest-Mod-Studio-0.1.9.exe`。两者共用同一份本机配置。
-3. 本版**未签名**。在下载目录打开 PowerShell，执行 `Get-FileHash .\Darkest-Mod-Studio-0.1.9.exe -Algorithm SHA256`，用安装包时替换文件名。与同一发布页的 `SHA256SUMS.txt` 对应行比对。校验值只能检查文件是否一致。
+2. 在[发布页](https://github.com/harlan-pz/darkest-mod-studio/releases/tag/v0.1.10)展开 **Assets**。带 `-x64-setup.exe` 的文件是安装向导，可选中文或英文，缺少 WebView2 时需要联网安装。想直接运行就下载 `Darkest-Mod-Studio-0.1.10.exe`。两者共用同一份本机配置。
+3. 本版**未签名**。在下载目录打开 PowerShell，执行 `Get-FileHash .\Darkest-Mod-Studio-0.1.10.exe -Algorithm SHA256`，用安装包时替换文件名。与同一发布页的 `SHA256SUMS.txt` 对应行比对。校验值只能检查文件是否一致。
 4. 启动器自动扫描 Steam 库。找不到游戏就点 **选择游戏目录**，选择含游戏的库根目录、`steamapps` 或 `DarkestDungeon`。选错或取消不会覆盖有效路径。右上角 **English / 简体中文** 可随时切换，保留方案名、模组原文、战役别名和游戏语言。
 5. 打开 **设置 → 游戏环境** 核对客户端、账号、游戏、工坊和战役。可打开或更改目录，手动指定后可恢复自动检测。切换账号、下载或更新模组后点 **重新扫描**。账号已识别并不能说明云同步已完成。
 
 ![设置页下半部分的游戏目录、工坊、管理器数据与扫描记录](screenshots/environment-zh.png)
 
-升级前先退出旧版。新版第一次扫描会把已有配置备份到 `%LOCALAPPDATA%\DarkestModStudio\upgrades\before-0.1.9`。回退前退出所有版本，另存当前配置，再把备份中的 `studio.json` 复制回[数据目录](#settings)。战役进度需要用[整槽备份](#backups)恢复。
+升级前先退出旧版。新版第一次扫描会把已有配置备份到 `%LOCALAPPDATA%\DarkestModStudio\upgrades\before-0.1.10`。回退前退出所有版本，另存当前配置，再把备份中的 `studio.json` 复制回[数据目录](#settings)。战役进度需要用[整槽备份](#backups)恢复。
 
 <a id="campaigns"></a>
 
@@ -286,9 +286,11 @@
 
 **本地更新**　同名更新默认不勾选。确认更新会把旧目录存入游戏目录的 `DarkestModStudio Backups`。需要回退时，在 **设置 → 打开模组安装备份** 找到旧文件夹，用安装入口重新选择该文件夹。安装不改动工坊目录或战役存档。
 
-**导入含程序的整合包** 请使用支持该功能的启动器。在预览中核对所选模组和文件。涉及程序、脚本或 DME 内容时，勾选信任来源后才能安装。更改选择需重新确认。启动器不会运行这些程序，校验值仅用于核对文件一致性。普通 ZIP、7z 和文件夹导入仍拒绝上述 Windows 程序文件。只分享有权分发的内容。
+**同名和缺失项** 可在预检时展开查看。同名模组按本地目录或工坊 ID 分开打包。缺失项只保留清单和顺序，其他模组继续导出。模组内附带的压缩包、说明和备份子目录可原样保留，子目录中的 `project.xml` 不会被当成另一个独立模组。导入到本地时，如果目录或标题冲突，请在预览中核对分配的目录和标题。只修改安装副本，不改原始模组和包。
 
-**大包限制** 为单文件 2 GiB、解压后合计 128 GiB、最多 100 万个文件（含 4 份整合包清单）和 1 万个模组。预览会先解包到系统临时目录，安装时在游戏盘暂存所选模组。两者同盘时要同时留出这两部分空间。可在传输过程中查看进度并取消。取消安装后关闭预览可释放已解压的临时文件。
+**导入含程序的模组** 支持整合包、普通 ZIP、7z 和文件夹。在预览中核对所选模组和文件。涉及程序、脚本或 DME 内容时，勾选信任来源后才能安装。更改选择需重新确认。启动器不会在导入过程中运行附带的程序，校验值仅用于核对文件一致性。只分享有权分发的内容。
+
+**大包传输** 不再设置固定的单文件大小、解压总量、文件数和模组数上限。实际容量取决于文件系统、磁盘空间和系统资源。预览会先解包到系统临时目录，安装时在游戏盘暂存所选模组。两者同盘时要同时留出这两部分空间。可在传输过程中查看进度并取消。取消安装后关闭预览可释放已解压的临时文件。分享双方建议使用 0.1.10 或更高版本，详见[中英文更新说明](../release/notes/v0.1.10.md)。
 
 <a id="editor"></a>
 

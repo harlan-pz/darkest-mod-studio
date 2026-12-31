@@ -15,13 +15,14 @@ pub(super) struct Plan {
     regular: Totals,
     optional: Totals,
     examples: Vec<String>,
+    unavailable: Vec<usize>,
+    duplicates: Vec<String>,
 }
 
 #[derive(Default, serde::Serialize)]
 struct Totals {
     bytes: u64,
     count: usize,
-    largest: u64,
     metadata: u64,
 }
 impl Totals {
@@ -30,7 +31,6 @@ impl Totals {
         self.metadata += key.len() as u64 + 70;
         self.bytes = self.bytes.saturating_add(len);
         self.count += 1;
-        self.largest = self.largest.max(len);
     }
 }
 fn inventory(root: &Path, job: &mut Job) -> R<Vec<(String, u64)>> {
@@ -47,11 +47,7 @@ fn inventory(root: &Path, job: &mut Job) -> R<Vec<(String, u64)>> {
 impl Plan {
     pub fn inspect(items: &Catalog, profile: &Value, full: bool, job: &mut Job) -> R<Self> {
         let ids = profile["ids"].as_array().ok_or(INVALID)?;
-        if ids.is_empty()
-            || ids.len() > MOD_MAX
-            || profile["format"] != "dms-order"
-            || profile["missing"] != json!([])
-        {
+        if ids.is_empty() || profile["format"] != "dms-order" || !profile["missing"].is_array() {
             return Err(INVALID.into());
         }
         job.phase("inspect", 0)?;
@@ -63,22 +59,32 @@ impl Plan {
             regular: Totals::default(),
             optional: Totals::default(),
             examples: vec![],
+            unavailable: vec![],
+            duplicates: vec![],
         };
         let mut seen = BTreeSet::new();
-        let mut titles = BTreeSet::new();
+        let mut titles = BTreeMap::<String, Vec<String>>::new();
         for (index, id) in ids.iter().enumerate() {
             let id = id.as_str().ok_or(INVALID)?;
-            let entry = items.get(id).ok_or("请先处理缺失的模组")?;
+
             if !seen.insert(id) {
                 return Err(INVALID.into());
             }
             if id.starts_with("s:") && !full {
                 continue;
             }
+            let Some(entry) = items
+                .get(id)
+                .filter(|e| e.root.join("project.xml").is_file())
+            else {
+                plan.unavailable.push(index);
+                continue;
+            };
             let title = entry.record["title"].as_str().unwrap_or(id).to_owned();
-            if !titles.insert(title.to_lowercase()) {
-                return Err(format!("重复模组标题 · {title}"));
-            }
+            titles
+                .entry(title.to_lowercase())
+                .or_default()
+                .push(format!("{title} · {id}"));
             job.item(&title)?;
             let root = entry.root.clone();
             safe(root.file_name().and_then(|x| x.to_str()).ok_or(UNSAFE)?)?;
@@ -87,18 +93,12 @@ impl Plan {
                 job.file()?;
                 job.advance(*len)?;
                 let key = safe(&format!("mods/{index}/{name}"))?;
-                if name.contains('/') && name.to_lowercase().ends_with("/project.xml") {
-                    return Err(format!("{title} · 模组内部包含其他项目，请分开安装"));
-                }
                 if program(name) {
                     plan.optional.add(*len, &key);
                     if plan.examples.len() < 200 {
                         plan.examples.push(format!("{title} · {name}"));
                     }
                 } else {
-                    if *len > FILE_MAX {
-                        return Err(format!("{FILE_ERROR} · {title} / {name}"));
-                    }
                     plan.regular.add(*len, &key);
                 }
             }
@@ -109,6 +109,11 @@ impl Plan {
                 files,
             });
         }
+        plan.duplicates = titles
+            .into_values()
+            .filter(|group| group.len() > 1)
+            .flatten()
+            .collect();
         plan.regular.metadata += 1;
         for (name, data) in plan.metadata(false)? {
             plan.regular.metadata += name.len() as u64 + 70 + data.len() as u64;
@@ -126,8 +131,7 @@ impl Plan {
                 .ok_or(UNSAFE)?;
             packed.push(json!({"id":self.profile["ids"][i],"folder":folder,"index":i}));
         }
-        let manifest =
-            json!({"version":1,"game":262060,"full":self.full,"packed":packed,"programs":programs});
+        let manifest = json!({"version":1,"game":262060,"full":self.full,"packed":packed,"programs":programs,"unavailable":self.unavailable});
         let rules = json!({"locked":self.profile["locked"],"before":self.profile["before"]});
         [
             ("manifest.json", &manifest),
@@ -137,42 +141,29 @@ impl Plan {
         .into_iter()
         .map(|(name, value)| {
             let data = serde_json::to_vec_pretty(value).map_err(err)?;
-            if data.len() > 16_000_000 {
-                return Err(INVALID.into());
-            }
             Ok((name, data))
         })
         .collect()
     }
     pub fn info(&self, dir: &Path) -> Reply {
         Ok(
-            json!({"ticket":self.ticket,"regular":self.regular,"optional":self.optional,"examples":self.examples,"full":self.full,"directory":dir,"free":job::available(dir)?,"limit":LIMIT,"maxFiles":COUNT-4,"maxFile":FILE_MAX}),
+            json!({"ticket":self.ticket,"regular":self.regular,"optional":self.optional,"examples":self.examples,"full":self.full,"directory":dir,"free":job::available(dir)?,"duplicates":self.duplicates,"unavailable":self.unavailable.iter().map(|i|&self.profile["ids"][*i]).chain(self.profile["missing"].as_array().into_iter().flatten()).collect::<Vec<_>>()}),
         )
     }
     pub fn write(&self, dir: &Path, include: bool, job: &mut Job) -> R<PathBuf> {
         let extra = Totals::default();
         let opt = if include { &self.optional } else { &extra };
-        let count = self.regular.count + opt.count;
-        let bytes = self.regular.bytes.saturating_add(opt.bytes);
-        if opt.largest > FILE_MAX {
-            return Err(FILE_ERROR.into());
-        }
-        if count > COUNT - 4 {
-            return Err(COUNT_ERROR.into());
-        }
-        let unpacked = bytes.saturating_add(self.regular.metadata + opt.metadata);
-        if unpacked > LIMIT {
-            return Err(SIZE_ERROR.into());
-        }
+        let bytes = self.regular.bytes.checked_add(opt.bytes).ok_or(INVALID)?;
         saves::plain(dir)?;
-        job::space(dir, unpacked)?;
+        // Compression can make the final file much smaller than the source tree.
+        job::space(dir, 1)?;
         if self.mods.iter().any(|m| dir.starts_with(&m.root)) {
             return Err("请选择模组以外的导出目录".into());
         }
         let file = tempfile::NamedTempFile::new_in(dir).map_err(err)?;
         let mut zip = ZipWriter::new(BufWriter::with_capacity(256 * 1024, file));
         let mut hashes = Hashes::new();
-        let mut remaining = LIMIT;
+
         job.phase("pack", bytes)?;
         for source in &self.mods {
             let i = source.index;
@@ -189,17 +180,29 @@ impl Plan {
                 let key = format!("mods/{i}/{name}");
                 let opt = if matches!(
                     extension(&path).as_str(),
-                    "png" | "jpg" | "jpeg" | "ogg" | "bank" | "webp" | "mp4"
+                    "png"
+                        | "jpg"
+                        | "jpeg"
+                        | "ogg"
+                        | "bank"
+                        | "webp"
+                        | "mp4"
+                        | "zip"
+                        | "rar"
+                        | "7z"
+                        | "dmspack"
                 ) {
                     SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored)
                 } else {
                     options()
                 };
                 let mut input = File::open(&path).map_err(err)?;
-                zip.start_file(&key, opt).map_err(err)?;
-                let before = remaining;
+                // Reserve a ZIP64 local header before streaming data that may cross 4 GiB.
+                zip.start_file(&key, opt.large_file(*len >= 1 << 31))
+                    .map_err(err)?;
+                let mut remaining = *len;
                 let hash = pipe(&mut input, &mut zip, &mut remaining, job)?;
-                if before - remaining != *len {
+                if remaining != 0 {
                     return Err(format!("文件已变化，请重新预检 · {name}"));
                 }
                 hashes.insert(key, hash);
@@ -207,19 +210,21 @@ impl Plan {
         }
         job.phase("seal", 0)?;
         for (name, data) in self.metadata(opt.count > 0)? {
-            zip.start_file(name, options()).map_err(err)?;
+            zip.start_file(name, options().large_file(data.len() >= 1 << 31))
+                .map_err(err)?;
+            let mut remaining = data.len() as u64;
             hashes.insert(
                 name.into(),
                 pipe(&mut &data[..], &mut zip, &mut remaining, job)?,
             );
         }
-        zip.start_file("checksums.json", options()).map_err(err)?;
-        // Stream the checksum table so a million entries don't require another JSON buffer.
-        let mut writer = ChecksumWriter {
-            out: &mut zip,
-            left: remaining.min(FILE_MAX),
-            job,
-        };
+        zip.start_file(
+            "checksums.json",
+            options().large_file(self.regular.metadata + opt.metadata >= 1 << 31),
+        )
+        .map_err(err)?;
+        // Stream checksums without creating another full JSON buffer.
+        let mut writer = ChecksumWriter { out: &mut zip, job };
         serde_json::to_writer(&mut writer, &hashes).map_err(err)?;
         let file = zip.finish().map_err(err)?.into_inner().map_err(err)?;
         job.check()?;
@@ -235,18 +240,12 @@ impl Plan {
 
 struct ChecksumWriter<'a, W> {
     out: &'a mut W,
-    left: u64,
     job: &'a Job,
 }
 impl<W: Write> Write for ChecksumWriter<'_, W> {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
         self.job.check().map_err(io::Error::other)?;
-        if buf.len() as u64 > self.left {
-            return Err(io::Error::other(SIZE_ERROR));
-        }
-        let n = self.out.write(buf)?;
-        self.left -= n as u64;
-        Ok(n)
+        self.out.write(buf)
     }
     fn flush(&mut self) -> io::Result<()> {
         self.out.flush()

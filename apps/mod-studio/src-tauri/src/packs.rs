@@ -10,28 +10,19 @@ use tempfile::TempDir;
 use walkdir::WalkDir;
 use zip::{write::SimpleFileOptions, ZipArchive, ZipWriter};
 type R<T> = Result<T, String>;
+mod destinations;
 mod export;
 mod job;
 mod verify;
 use export::Plan;
 use job::Job;
 use std::sync::{atomic::Ordering, Arc};
-const LIMIT: u64 = 128 << 30;
-const FILE_MAX: u64 = 2 << 30;
-const COUNT: usize = 1_000_000;
-const MOD_MAX: usize = 10_000;
-const SIZE_ERROR: &str = "整合包解压后超过 128 GiB";
-const COUNT_ERROR: &str = "整合包超过 100 万个文件";
-const FILE_ERROR: &str = "单个文件超过 2 GiB";
 const TRUST_ERROR: &str = "请确认信任所选模组中的程序或脚本";
 type Hashes = BTreeMap<String, String>;
 const INVALID: &str = "整合包格式或校验值不正确";
 const UNSAFE: &str = "包含不安全的路径、链接或程序文件";
 fn safe(name: &str) -> R<String> {
     let name = name.replace('\\', "/");
-    if name.len() > 1800 || name.split('/').count() > 64 {
-        return Err(UNSAFE.into());
-    }
     for part in name.split('/') {
         let lower = part.to_lowercase();
         let stem = lower.split('.').next().unwrap().trim_end();
@@ -132,20 +123,15 @@ fn pipe(
     job: &mut Job,
 ) -> R<String> {
     let mut hash = Sha256::new();
-    let mut size = 0;
     let mut buffer = vec![0; 65536];
     loop {
         let n = input.read(&mut buffer).map_err(err)?;
         if n == 0 {
             break;
         }
-        size += n as u64;
         job.advance(n as u64)?;
-        if size > FILE_MAX {
-            return Err(FILE_ERROR.into());
-        }
         if *remaining < n as u64 {
-            return Err(SIZE_ERROR.into());
+            return Err(INVALID.into());
         }
         *remaining -= n as u64;
         hash.update(&buffer[..n]);
@@ -154,7 +140,7 @@ fn pipe(
     Ok(format!("{:x}", hash.finalize()))
 }
 fn fingerprint_job(root: &Path, job: &mut Job) -> R<Hashes> {
-    let mut limit = LIMIT;
+    let mut limit = u64::MAX;
     files(root, job)?
         .into_iter()
         .map(|(name, path)| {
@@ -178,46 +164,38 @@ fn options() -> SimpleFileOptions {
 }
 struct Stage {
     root: TempDir,
-    remaining: u64,
+    bytes: u64,
     hashes: BTreeMap<String, verify::Staged>,
-    count: usize,
 }
 impl Stage {
-    fn reserve(&self, bytes: u128, count: usize, job: &mut Job) -> R<()> {
-        if bytes > self.remaining as u128 {
-            return Err(SIZE_ERROR.into());
-        }
-        if count > COUNT - self.count {
-            return Err(COUNT_ERROR.into());
-        }
-        job::space(self.root.path(), bytes as u64)?;
-        job.phase("unpack", bytes as u64)
+    fn reserve(&self, bytes: u128, job: &mut Job) -> R<()> {
+        let bytes = u64::try_from(bytes).map_err(|_| INVALID)?;
+        job::space(self.root.path(), bytes)?;
+        job.phase("unpack", bytes)
     }
-    fn put(&mut self, path: &str, reader: &mut dyn Read, pack: bool, job: &mut Job) -> R<()> {
+    fn put(&mut self, path: &str, reader: &mut dyn Read, len: u64, job: &mut Job) -> R<()> {
         job.file()?;
-        self.count += 1;
-        if self.count > COUNT {
-            return Err(COUNT_ERROR.into());
-        }
         let name = safe(path)?;
         job.item(&name)?;
+        // Enforce declared lengths, even if an archive lies about the expanded size.
+        let mut remaining = len;
         if shortcut(Path::new(&name)) {
-            pipe(reader, &mut io::sink(), &mut self.remaining, job)?;
+            pipe(reader, &mut io::sink(), &mut remaining, job)?;
             return Ok(());
-        }
-        if program(&name) && !(pack && name.starts_with("mods/")) {
-            return Err(format!("{UNSAFE} · {name}"));
         }
         let dst = self.root.path().join(&name);
         fs::create_dir_all(dst.parent().ok_or(UNSAFE)?).map_err(err)?;
         let mut file = File::create_new(&dst).map_err(err)?;
-        let before = self.remaining;
-        let hash = pipe(reader, &mut file, &mut self.remaining, job)?;
+        let hash = pipe(reader, &mut file, &mut remaining, job)?;
+        if remaining != 0 {
+            return Err(format!("{INVALID} · {name}"));
+        }
+        self.bytes = self.bytes.checked_add(len).ok_or(INVALID)?;
         self.hashes.insert(
             name,
             verify::Staged {
                 hash,
-                len: before - self.remaining,
+                len,
                 verified: false,
             },
         );
@@ -232,14 +210,11 @@ impl Stage {
                 job.check()?;
                 size += fs::metadata(src).map_err(err)?.len() as u128;
             }
-            self.reserve(size, files.len(), job)?;
+            self.reserve(size, job)?;
             for (name, src) in files {
-                self.put(
-                    &format!("{prefix}{name}"),
-                    &mut File::open(src).map_err(err)?,
-                    false,
-                    job,
-                )?
+                let mut input = File::open(src).map_err(err)?;
+                let len = input.metadata().map_err(err)?.len();
+                self.put(&format!("{prefix}{name}"), &mut input, len, job)?
             }
             return Ok(());
         }
@@ -249,11 +224,7 @@ impl Stage {
                 sevenz_rust2::ArchiveReader::open(path, sevenz_rust2::Password::empty())
                     .map_err(err)?;
             let entries = &archive.archive().files;
-            self.reserve(
-                entries.iter().map(|f| f.size() as u128).sum(),
-                entries.len(),
-                job,
-            )?;
+            self.reserve(entries.iter().map(|f| f.size() as u128).sum(), job)?;
             archive
                 .for_each_entries(|entry, stream| {
                     if entry.is_anti_item()
@@ -263,33 +234,41 @@ impl Stage {
                         return Err(io::Error::other(UNSAFE).into());
                     }
                     if !entry.is_directory() {
-                        self.put(&format!("{prefix}{}", entry.name()), stream, false, job)
-                            .map_err(io::Error::other)?
+                        self.put(
+                            &format!("{prefix}{}", entry.name()),
+                            stream,
+                            entry.size(),
+                            job,
+                        )
+                        .map_err(io::Error::other)?
                     }
                     Ok(true)
                 })
                 .map_err(err)?;
         } else if ext == "zip" || ext == "dmspack" {
             let mut zip = ZipArchive::new(File::open(path).map_err(err)?).map_err(err)?;
-            self.reserve(zip.decompressed_size().unwrap_or(0), zip.len(), job)?;
+            let bytes = if let Some(bytes) = zip.decompressed_size() {
+                bytes
+            } else {
+                let mut total = 0u128;
+                for index in 0..zip.len() {
+                    job.check()?;
+                    total += zip.by_index_raw(index).map_err(err)?.size() as u128;
+                }
+                total
+            };
+            self.reserve(bytes, job)?;
             for i in 0..zip.len() {
                 job.check()?;
                 let mut entry = zip.by_index(i).map_err(err)?;
-                if entry.size() > FILE_MAX {
-                    return Err(format!("{FILE_ERROR} · {}", entry.name()));
-                }
+                let len = entry.size();
                 if entry.is_symlink() {
                     return Err(UNSAFE.into());
                 }
                 if entry.is_dir() {
                     continue;
                 }
-                self.put(
-                    &format!("{prefix}{}", entry.name()),
-                    &mut entry,
-                    ext == "dmspack",
-                    job,
-                )?;
+                self.put(&format!("{prefix}{}", entry.name()), &mut entry, len, job)?;
             }
         } else {
             return Err("请选择 ZIP、7z、DMSpack、JSON 或模组文件夹".into());
@@ -319,16 +298,19 @@ struct Batch {
     rows: Vec<Candidate>,
     info: Value,
 }
+fn read_json(path: &Path) -> R<Value> {
+    let input = io::BufReader::new(File::open(path).map_err(err)?);
+    serde_json::from_reader(input).map_err(|_| INVALID.into())
+}
 fn prepare_job(loc: &Locations, paths: &[PathBuf], job: &mut Job) -> R<Batch> {
-    if paths.is_empty() || paths.len() > 100 {
+    if paths.is_empty() {
         return Err(INVALID.into());
     }
     job.phase("inspect", 0)?;
     let mut stage = Stage {
         root: tempfile::tempdir().map_err(err)?,
-        remaining: LIMIT,
+        bytes: 0,
         hashes: BTreeMap::new(),
-        count: 0,
     };
     let mut profile = Value::Null;
     let mut targets: Vec<(PathBuf, String, Option<String>)> = vec![];
@@ -343,9 +325,9 @@ fn prepare_job(loc: &Locations, paths: &[PathBuf], job: &mut Job) -> R<Batch> {
             stage.unpack(path, "", job)?;
             stage.verify(job)?;
             let root = stage.root.path();
-            let manifest = catalog::json_file(&root.join("manifest.json")).ok_or(INVALID)?;
-            profile = catalog::json_file(&root.join("profile.json")).ok_or(INVALID)?;
-            let rules = catalog::json_file(&root.join("rules.json")).ok_or(INVALID)?;
+            let manifest = read_json(&root.join("manifest.json"))?;
+            profile = read_json(&root.join("profile.json"))?;
+            let rules = read_json(&root.join("rules.json"))?;
             if manifest["programs"] != true && stage.hashes.keys().any(|name| program(name)) {
                 return Err(UNSAFE.into());
             }
@@ -358,15 +340,19 @@ fn prepare_job(loc: &Locations, paths: &[PathBuf], job: &mut Job) -> R<Batch> {
                 return Err(INVALID.into());
             }
             let ids = profile["ids"].as_array().ok_or(INVALID)?;
-            if ids.len() > MOD_MAX {
-                return Err(INVALID.into());
-            }
             let full = manifest["full"].as_bool().ok_or(INVALID)?;
             let mut required: BTreeSet<_> = ids
                 .iter()
                 .enumerate()
                 .filter_map(|(i, v)| (full || !v.as_str()?.starts_with("s:")).then_some(i))
                 .collect();
+            if let Some(missing) = manifest.get("unavailable") {
+                for index in missing.as_array().ok_or(INVALID)? {
+                    if !required.remove(&(index.as_u64().ok_or(INVALID)? as usize)) {
+                        return Err(INVALID.into());
+                    }
+                }
+            }
             for row in manifest["packed"].as_array().ok_or(INVALID)? {
                 let idx = row["index"].as_u64().ok_or(INVALID)? as usize;
                 let id = row["id"].as_str().ok_or(INVALID)?;
@@ -386,113 +372,96 @@ fn prepare_job(loc: &Locations, paths: &[PathBuf], job: &mut Job) -> R<Batch> {
             let prefix = format!("input{i}/");
             stage.unpack(path, &prefix, job)?;
             let root = stage.root.path().join(&prefix);
-            for entry in WalkDir::new(&root).max_depth(10) {
+            // A project owns its entire tree, including nested backups and variant files.
+            // Only search for more roots inside wrapper directories.
+            let mut walk = WalkDir::new(&root).sort_by_file_name().into_iter();
+            while let Some(entry) = walk.next() {
                 job.check()?;
                 let entry = entry.map_err(err)?;
-                if entry.file_type().is_file()
-                    && entry.file_name().eq_ignore_ascii_case("project.xml")
-                {
-                    let parent = entry.path().parent().ok_or(UNSAFE)?;
-                    let folder = if parent == root {
-                        if path.is_dir() {
-                            path.file_name()
-                        } else {
-                            path.file_stem()
-                        }
-                    } else {
-                        parent.file_name()
-                    }
-                    .and_then(|x| x.to_str())
-                    .ok_or(UNSAFE)?;
-                    targets.push((parent.into(), safe(folder)?, None));
+                let parent = entry.path();
+                if !entry.file_type().is_dir() || !parent.join("project.xml").is_file() {
+                    continue;
                 }
+                walk.skip_current_dir();
+                let folder = if parent == root {
+                    if path.is_dir() {
+                        path.file_name()
+                    } else {
+                        path.file_stem()
+                    }
+                } else {
+                    parent.file_name()
+                }
+                .and_then(|x| x.to_str())
+                .ok_or(UNSAFE)?;
+                targets.push((parent.into(), safe(folder)?, None));
             }
         }
     }
-    if targets.len() > MOD_MAX || targets.is_empty() && profile.is_null() {
-        return Err("未找到有效的 project.xml 或项目过多".into());
+    if targets.is_empty() && profile.is_null() {
+        return Err("未找到有效的 project.xml".into());
     }
     job.phase("compare", 0)?;
     let (catalog, _) = catalog::scan(loc);
     let subscribed = environment::active_subscriptions(loc);
-    let mut local_titles = BTreeMap::<&str, Vec<_>>::new();
-    let mut workshop_titles = BTreeSet::new();
-    for (id, entry) in &catalog {
-        if let Some(name) = entry.record["title"].as_str() {
-            if id.starts_with("l:") {
-                local_titles.entry(name).or_default().push(entry)
-            } else if entry.record["steam"] == true {
-                workshop_titles.insert(name);
-            }
-        }
+    let mut destinations = destinations::Destinations::new(loc, &catalog);
+    let workshop_titles = catalog
+        .values()
+        .filter(|e| e.record["steam"] == true)
+        .filter_map(|e| e.record["title"].as_str())
+        .collect::<BTreeSet<_>>();
+    let mut incoming = Vec::with_capacity(targets.len());
+    let mut counts = BTreeMap::<String, usize>::new();
+    for (source, folder, origin) in targets {
+        job.item(&folder)?;
+        let (_, item) = catalog::scan_one(&source, false, loc, &Value::Null)
+            .map_err(|e| format!("{folder} · {e}"))?;
+        let title = item.record["title"].as_str().ok_or(INVALID)?.to_owned();
+        *counts.entry(title.to_lowercase()).or_default() += 1;
+        incoming.push((
+            source,
+            folder,
+            origin,
+            title,
+            item.record["version"].clone(),
+            item.record["requiresDme"] == true,
+        ));
     }
-    let mut seen = BTreeSet::new();
     let mut rows = vec![];
     let mut preview = vec![];
     let mut aliases = Value::Object(Default::default());
-    for (source, mut folder, origin) in targets {
-        job.item(&folder)?;
-        if WalkDir::new(&source)
-            .min_depth(2)
-            .into_iter()
-            .flatten()
-            .any(|e| e.file_name().eq_ignore_ascii_case("project.xml"))
-        {
-            return Err("模组内部包含其他项目，请分开安装".into());
-        }
-        let (_, item) = catalog::scan_one(&source, false, loc, &Value::Null)?;
-        let title = &item.record["title"];
-        job.item(title.as_str().ok_or(INVALID)?)?;
-        if !seen.insert(title.as_str().ok_or(INVALID)?.to_lowercase()) {
-            return Err(format!("重复模组标题 · {title}"));
-        }
+    for (source, mut folder, origin, original_title, version, requires_dme) in incoming {
+        job.item(&original_title)?;
         let steam = origin.as_deref().and_then(|x| x.strip_prefix("s:"));
         let installed = steam
             .filter(|id| subscribed.as_ref().is_none_or(|s| s.contains(*id)))
             .and_then(|_| catalog.get(origin.as_ref()?));
-        if steam.is_some() {
-            folder = format!("Workshop-{folder}")
-        }
-        let name = title.as_str().ok_or(INVALID)?;
-        let same = local_titles
-            .get(name)
-            .map(Vec::as_slice)
-            .unwrap_or_default();
-        if same.len() > 1 {
-            return Err(format!("多个本地模组重名 · {title}"));
-        }
-        let old_entry = same.first().copied();
-        if let Some(old) = old_entry {
-            if old.record["nested"] == true {
-                return Err(format!("请先整理嵌套模组 · {title}"));
+        let duplicate = origin.is_none() && workshop_titles.contains(original_title.as_str());
+        let initial = folder.clone();
+        let (id, title, old_entry) = if installed.is_some() {
+            (origin.clone().ok_or(INVALID)?, original_title.clone(), None)
+        } else {
+            if steam.is_some() {
+                folder = format!("Workshop-{folder}")
             }
-            folder = old.record["folder"].as_str().ok_or(INVALID)?.into()
-        }
-        let dest = loc.game.join("mods").join(&folder);
-        if installed.is_none()
-            && old_entry.is_none()
-            && (dest.try_exists().map_err(err)? || catalog.contains_key(&format!("l:{folder}")))
-        {
-            return Err(format!("目标目录已被占用 · {folder}"));
-        }
-        let id = if installed.is_some() {
-            origin.clone().unwrap()
-        } else {
-            format!("l:{folder}")
+            let lookup = origin.is_none() && counts[&original_title.to_lowercase()] == 1;
+            let dest = destinations.resolve(&folder, &original_title, lookup, job)?;
+            folder = dest.folder;
+            (format!("l:{folder}"), dest.title, dest.existing)
         };
-        if !seen.insert(format!("folder/{}", folder.to_lowercase())) {
-            return Err(format!("重复目标目录 · {folder}"));
-        }
-        let duplicate = origin.is_none() && workshop_titles.contains(name);
         if let Some(original) = origin {
-            aliases[original] = json!(id)
+            if aliases.get(&original).is_some() {
+                return Err(INVALID.into());
+            }
+            aliases[original] = json!(id);
         }
-        let old = if installed.is_none() && old_entry.is_some() {
-            Some(fingerprint_job(&dest, job)?)
-        } else {
-            None
-        };
-        let (digest, size) = stage.digest(&source)?;
+        let old = old_entry
+            .map(|existing| fingerprint_job(&existing.root, job))
+            .transpose()?;
+        let (mut digest, mut size) = stage.digest(&source)?;
+        if original_title != title {
+            destinations::retitle(&source, &title, &mut digest, &mut size)?;
+        }
         let programs = digest.keys().filter(|n| program(n)).collect::<Vec<_>>();
         let program_count = programs.len();
         let status = if installed.is_some() {
@@ -508,8 +477,8 @@ fn prepare_job(loc: &Locations, paths: &[PathBuf], job: &mut Job) -> R<Batch> {
         let script = digest
             .keys()
             .any(|f| f.to_ascii_lowercase().ends_with(".lua"))
-            || item.record["requiresDme"] == true;
-        preview.push(json!({"id":id,"title":title,"version":item.record["version"],"installed":existing.map(|e|&e.record["version"]),"status":status,"script":script,"workshopDuplicate":duplicate,"size":size,"programCount":program_count,"programs":programs.iter().take(100).collect::<Vec<_>>()}));
+            || requires_dme;
+        preview.push(json!({"id":id,"title":title,"previousTitle":(title!=original_title).then_some(original_title),"folder":folder,"sourceFolder":initial,"version":version,"installed":existing.map(|e|&e.record["version"]),"status":status,"script":script,"workshopDuplicate":duplicate,"size":size,"programCount":program_count,"programs":programs.iter().take(100).collect::<Vec<_>>()}));
         rows.push(Candidate {
             source,
             folder,
@@ -522,7 +491,7 @@ fn prepare_job(loc: &Locations, paths: &[PathBuf], job: &mut Job) -> R<Batch> {
     }
     stage.hashes.clear();
     job.check()?;
-    let info = json!({"free":job::available(&loc.game)?,"ticket":saves::now(),"rows":preview,"profile":profile,"aliases":aliases,"bytes":LIMIT-stage.remaining});
+    let info = json!({"free":job::available(&loc.game)?,"ticket":saves::now(),"rows":preview,"profile":profile,"aliases":aliases,"bytes":stage.bytes});
     Ok(Batch {
         stage,
         info,
@@ -822,9 +791,6 @@ pub(crate) async fn transfer(action: String, request: Value, app: tauri::AppHand
         }
         if paths.len() == 1 && paths[0].is_file() && extension(&paths[0]) == "json" {
             saves::plain(&paths[0])?;
-            if fs::metadata(&paths[0]).map_err(err)?.len() > 16_000_000 {
-                return Err(INVALID.into());
-            }
             let text = fs::read_to_string(&paths[0]).map_err(err)?;
             let profile: Value =
                 serde_json::from_str(text.trim_start_matches('\u{feff}')).map_err(err)?;
@@ -935,9 +901,7 @@ mod tests {
             "/abs",
             "a/nul.txt",
             "abc./x",
-            "x.ps1",
             "COM1",
-            "foo/a.dll",
         ] {
             assert!(prepare(&loc, &[zipped(tmp.path(), &[(name, "xyz")])])
                 .err()
@@ -1128,9 +1092,8 @@ mod tests {
         ] {
             let mut stage = Stage {
                 root: tempfile::tempdir().unwrap(),
-                remaining: LIMIT,
+                bytes: 0,
                 hashes: Default::default(),
-                count: 0,
             };
             stage.hashes.insert(
                 "one".into(),
@@ -1148,7 +1111,7 @@ mod tests {
                 .put(
                     "mods/0/../bad.bat",
                     &mut io::empty(),
-                    true,
+                    0,
                     &mut Job::default()
                 )
                 .is_err());
@@ -1168,7 +1131,7 @@ mod tests {
         }
         let mut job = Job::new(22);
         job.phase("pack", 200000).unwrap();
-        let mut left = LIMIT;
+        let mut left = 200000;
         let mut writer = CancelAfterChunk(job.control.clone());
         assert_eq!(
             pipe(
@@ -1180,7 +1143,7 @@ mod tests {
             .unwrap_err(),
             job::CANCELLED
         );
-        assert!(left < LIMIT && left > LIMIT - 200000);
+        assert!(left < 200000 && left > 0);
         let tmp = tempfile::tempdir().unwrap();
         let loc = isolated(tmp.path());
         let folder = tmp.path().join("demo");
@@ -1294,26 +1257,16 @@ mod tests {
         assert!(fs::read_dir(&dir).unwrap().next().is_none());
         let stage = Stage {
             root: tempfile::tempdir().unwrap(),
-            remaining: LIMIT,
+            bytes: 0,
             hashes: Default::default(),
-            count: 0,
         };
-        assert_eq!(LIMIT, 128 * 1024 * 1024 * 1024);
-        assert_eq!(COUNT, 1_000_000);
-        stage.reserve(0, COUNT, &mut job).unwrap();
-        assert_eq!(
-            stage.reserve(0, COUNT + 1, &mut job).unwrap_err(),
-            COUNT_ERROR
-        );
-        assert_eq!(
-            stage.reserve(LIMIT as u128 + 1, 1, &mut job).unwrap_err(),
-            SIZE_ERROR
-        );
+        stage.reserve(0, &mut job).unwrap();
+        assert!(stage.reserve(u128::MAX, &mut job).is_err());
         assert!(job::space(&dir, u64::MAX).is_err());
         let mut left = 1;
         assert_eq!(
             pipe(&mut &b"ab"[..], &mut io::sink(), &mut left, &mut job).unwrap_err(),
-            SIZE_ERROR
+            INVALID
         );
     }
 
@@ -1322,9 +1275,8 @@ mod tests {
     fn many_small_entries() {
         let mut stage = Stage {
             root: tempfile::tempdir().unwrap(),
-            remaining: LIMIT,
+            bytes: 0,
             hashes: Default::default(),
-            count: 0,
         };
         let mut job = Job::default();
         let file = stage.root.path().join("many.zip");
@@ -1339,11 +1291,7 @@ mod tests {
         let mut archive = ZipArchive::new(File::open(file).unwrap()).unwrap();
         assert_eq!(archive.len(), 200_001);
         stage
-            .reserve(
-                archive.decompressed_size().unwrap(),
-                archive.len(),
-                &mut job,
-            )
+            .reserve(archive.decompressed_size().unwrap(), &mut job)
             .unwrap();
         let mut body = String::new();
         archive
@@ -1356,7 +1304,7 @@ mod tests {
         let sums = stage.root.path().join("checksums.json");
         let mut out = io::BufWriter::new(File::create(&sums).unwrap());
         write!(out, "{{").unwrap();
-        for i in 0..COUNT - 1 {
+        for i in 0..1_000_001 {
             let name = format!("mods/0/{i}.txt");
             if i != 0 {
                 write!(out, ",").unwrap();
@@ -1386,19 +1334,39 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "16 GiB ZIP64 round trip, needs 50 GiB free in the temporary directory"]
+    #[ignore = "16 GiB ZIP64 round trip, needs 56 GiB free in the temporary directory"]
     fn large_zip64_roundtrip() {
         let tmp = tempfile::tempdir().unwrap();
-        job::space(tmp.path(), 50 << 30).unwrap();
+        job::space(tmp.path(), 56 << 30).unwrap();
         let loc = isolated(tmp.path());
         let dest = isolated(&tmp.path().join("receiver"));
         let root = loc.game.join("mods/A");
         toy(&root, "Example", "hello");
         let seed = root.join("0.bank");
-        File::create(&seed).unwrap().set_len(1 << 30).unwrap();
-        for i in 1..16 {
+        File::create(&seed)
+            .unwrap()
+            .set_len((4u64 << 30) + 1)
+            .unwrap();
+        for i in 1..4 {
             fs::hard_link(&seed, root.join(format!("{i}.bank"))).unwrap()
         }
+        // Preflight an aggregate above 128 GiB without copying 128 GiB of data.
+        let mut items = catalog::scan(&loc).0;
+        let mut large = sample();
+        let mut ids = vec!["l:A".to_string()];
+        for i in 1..9 {
+            let mut e = items["l:A"].clone();
+            let id = format!("l:Extra{i}");
+            e.record["title"] = json!(id);
+            items.insert(id.clone(), e);
+            ids.push(id);
+        }
+        large["ids"] = json!(ids);
+        let info = Plan::inspect(&items, &large, true, &mut Job::default())
+            .unwrap()
+            .info(tmp.path())
+            .unwrap();
+        assert!(info["regular"]["bytes"].as_u64().unwrap() > 128u64 << 30);
         let start = std::time::Instant::now();
         let file = export(&loc, &catalog::scan(&loc).0, &sample(), true).unwrap();
         let size = fs::metadata(&file).unwrap().len();
@@ -1406,18 +1374,126 @@ mod tests {
         println!("export {size} bytes after {:?}", start.elapsed());
         let b = prepare(&dest, &[file]).unwrap();
         println!("verified {:?} after {:?}", b.info["bytes"], start.elapsed());
-        assert_eq!(b.rows[0].digest.len(), 18);
+        assert_eq!(b.rows[0].digest.len(), 6);
         install(&dest, &b, &["l:A".into()]).unwrap();
         let installed = dest.game.join("mods/A");
-        for i in 0..16 {
+        for i in 0..4 {
             assert_eq!(
                 fs::metadata(installed.join(format!("{i}.bank")))
                     .unwrap()
                     .len(),
-                1 << 30
+                (4u64 << 30) + 1
             );
         }
         assert_eq!(fs::read(installed.join("a.darkest")).unwrap(), b"hello");
         println!("installed after {:?}", start.elapsed());
+    }
+
+    #[test]
+    fn duplicate_titles_keep_both_mods_and_extras_without_mutating_sources() {
+        let temp = tempfile::tempdir().unwrap();
+        let src = isolated(temp.path());
+        let dst = isolated(&temp.path().join("recipient"));
+        let a = src.game.join("mods/A");
+        let b = src.game.join("mods/B");
+        toy(&a, "Example", "first");
+        toy(&b, "Example", "second");
+        let project="\u{feff}<project>\n<Title><![CDATA[Example]]></Title><!--keep--><Other>extra</Other></project>";
+        fs::write(b.join("project.xml"), project).unwrap();
+        toy(&b.join("backup/test"), "Old", "variant");
+        fs::write(b.join("bonus.zip"), b"opaque zip").unwrap();
+        fs::write(b.join("extra.url"), b"shortcut").unwrap();
+        fs::write(b.join("extra.txt"), b"extra").unwrap();
+        let mut p = sample();
+        p["ids"] = json!(["l:A", "l:B", "l:Missing", "s:404"]);
+        p["missing"] = json!(["Not here"]);
+        p["mods"].as_array_mut().unwrap().extend([
+            json!({"id":"l:B","title":"Example","version":"1"}),
+            json!({"id":"l:Missing","title":"Missing","version":"1"}),
+            json!({"id":"s:404","title":"Unsubscribed","version":"1"}),
+        ]);
+        let mut job = Job::default();
+        let plan = Plan::inspect(&catalog::scan(&src).0, &p, true, &mut job).unwrap();
+        let info = plan.info(temp.path()).unwrap();
+        assert_eq!(info["duplicates"].as_array().unwrap().len(), 2);
+        assert_eq!(
+            info["unavailable"],
+            json!(["l:Missing", "s:404", "Not here"])
+        );
+        let file = plan.write(temp.path(), false, &mut job).unwrap();
+        let batch = prepare(&dst, std::slice::from_ref(&file)).unwrap();
+        assert_eq!(batch.info["profile"], p);
+        assert_eq!(batch.rows.len(), 2);
+        assert_eq!(batch.info["rows"][1]["title"], "Example [B]");
+        assert_eq!(batch.info["aliases"]["l:B"], "l:B");
+        let ids = vec!["l:A".into(), "l:B".into()];
+        install(&dst, &batch, &ids).unwrap();
+        let mods = dst.game.join("mods");
+        assert_eq!(fs::read(mods.join("B/bonus.zip")).unwrap(), b"opaque zip");
+        assert_eq!(
+            fs::read(mods.join("B/backup/test/a.darkest")).unwrap(),
+            b"variant"
+        );
+        assert!(!mods.join("B/extra.url").exists());
+        assert_eq!(fs::read(mods.join("B/extra.txt")).unwrap(), b"extra");
+        assert_eq!(fs::read_to_string(b.join("project.xml")).unwrap(), project);
+        assert_eq!(
+            fs::read_to_string(mods.join("B/project.xml")).unwrap(),
+            project.replace("<![CDATA[Example]]>", "Example [B]")
+        );
+        let items = catalog::scan(&dst).0;
+        assert!(checks::identity(&items, &ids).is_empty());
+        assert!(build_options(&items, &ids).is_ok());
+        let again = prepare(&dst, &[file]).unwrap();
+        assert!(again.info["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|r| r["status"] == "same"));
+    }
+
+    #[test]
+    fn nested_raw_projects_and_duplicate_folders_use_unique_names_and_require_trust() {
+        let temp = tempfile::tempdir().unwrap();
+        let loc = isolated(temp.path());
+        toy(&loc.game.join("mods/Same"), "Existing", "keep");
+        let zip = zipped(
+            temp.path(),
+            &[
+                (
+                    "one/Same/project.xml",
+                    "<x><Title>First &amp; Last</Title></x>",
+                ),
+                (
+                    "two/Same/project.xml",
+                    "<x><Title>First &amp; Last</Title></x>",
+                ),
+                ("one/Same/old/project.xml", "<x><Title>Backup</Title></x>"),
+                ("one/Same/old/variant.bat", "inert"),
+                ("two/Same/readme.7z", "opaque"),
+            ],
+        );
+        let batch = prepare(&loc, std::slice::from_ref(&zip)).unwrap();
+        assert_eq!(batch.rows.len(), 2);
+        let ids: Vec<_> = batch.rows.iter().map(|row| row.id.clone()).collect();
+        assert_eq!(ids, ["l:Same-2", "l:Same-3"]);
+        assert_eq!(
+            install_job(&loc, &batch, &ids, false, &mut Job::default()).unwrap_err(),
+            TRUST_ERROR
+        );
+        install(&loc, &batch, &ids).unwrap();
+        assert_eq!(
+            fs::read(loc.game.join("mods/Same/a.darkest")).unwrap(),
+            b"keep"
+        );
+        let items = catalog::scan(&loc).0;
+        assert_eq!(items["l:Same-3"].record["title"], "First & Last [Same-3]");
+        assert!(checks::identity(&items, &ids).is_empty());
+        let again = prepare(&loc, &[zip]).unwrap();
+        assert!(again.info["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|r| r["status"] == "same"));
     }
 }

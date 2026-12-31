@@ -13,16 +13,15 @@ const GiB = 2 ** 30;
 const plan: Plan = {
   ticket: 1,
   full: true,
-  regular: { count: 240000, bytes: 16 * GiB, largest: 2 * GiB, metadata: 0 },
-  optional: { count: 2, bytes: 4096, largest: 3072, metadata: 0 },
+  regular: { count: 240000, bytes: 16 * GiB, metadata: 0 },
+  optional: { count: 2, bytes: 4096, metadata: 0 },
   examples: ["Example · localization/localization.bat", "Example · tool.exe"],
   free: 40 * GiB,
-  limit: 128 * GiB,
-  maxFiles: 999996,
-  maxFile: 2 * GiB,
+  duplicates: ["Example · l:a", "Example · l:b"],
+  unavailable: ["s:123"],
   directory: "D:\\Packs",
 };
-it("默认排除程序文件，按实际选择检查文件数、单文件、总量和目录空间", () => {
+it("按实际选择显示文件数，大包和压缩前估算不阻断导出", () => {
   expect(checkPlan(plan, false)).toEqual({
     count: 240000,
     bytes: 16 * GiB,
@@ -33,18 +32,18 @@ it("默认排除程序文件，按实际选择检查文件数、单文件、总�
     bytes: 16 * GiB + 4096,
     error: "",
   });
-  for (const changed of [
-    { free: plan.regular.bytes },
-    { maxFiles: 240000 },
-    { limit: plan.regular.bytes },
-    { optional: { ...plan.optional, largest: 2 * GiB + 1 } },
-  ]) {
-    const changedPlan = { ...plan, ...changed };
-    expect(checkPlan(changedPlan, false).error).toBe("");
-    expect(checkPlan(changedPlan, true).error).not.toBe("");
-  }
+  expect(
+    checkPlan(
+      {
+        ...plan,
+        regular: { count: 1_000_001, bytes: 150 * GiB, metadata: 1000 },
+        free: GiB,
+      },
+      true,
+    ).error,
+  ).toBe("");
 });
-it("预检表明文件来源和默认选项，空间不足禁用导出", () => {
+it("预检列明重名项和缺失项，磁盘已满可换目录", () => {
   const noop = () => {};
   const html = renderToStaticMarkup(
     <PackReview
@@ -57,6 +56,9 @@ it("预检表明文件来源和默认选项，空间不足禁用导出", () => {
     />,
   );
   expect(html).toContain("Example · localization/localization.bat");
+  expect(html).toContain("Example · l:a");
+  expect(html).toContain("Example · l:b");
+  expect(html).toContain("s:123");
   expect(html).not.toContain("checked=");
   expect(html).toContain("disabled=");
   expect(html).toContain('role="alert"');

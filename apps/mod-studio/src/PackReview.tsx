@@ -5,7 +5,6 @@ import { t } from "./impact";
 type Totals = {
   count: number;
   bytes: number;
-  largest: number;
   metadata: number;
 };
 export type Plan = {
@@ -16,9 +15,8 @@ export type Plan = {
   examples: string[];
   directory: string;
   free: number;
-  maxFile: number;
-  maxFiles: number;
-  limit: number;
+  duplicates: string[];
+  unavailable: string[];
 };
 export type Progress = {
   phase: string;
@@ -38,27 +36,10 @@ export function sizeText(n: number) {
 export function checkPlan(plan: Plan, include: boolean) {
   const count = plan.regular.count + (include ? plan.optional.count : 0);
   const bytes = plan.regular.bytes + (include ? plan.optional.bytes : 0);
-  const unpacked =
-    bytes + plan.regular.metadata + (include ? plan.optional.metadata : 0);
-  const largest = Math.max(
-    plan.regular.largest,
-    include ? plan.optional.largest : 0,
-  );
   const error =
-    largest > plan.maxFile
-      ? t("单个文件超过 2 GiB", "A file exceeds 2 GiB")
-      : count > plan.maxFiles
-        ? t("文件数量超限，最多可打包", "Too many files. Maximum payload") +
-          " " +
-          plan.maxFiles.toLocaleString()
-        : unpacked > plan.limit
-          ? t("解压后大小超过 128 GiB", "Unpacked size exceeds 128 GiB")
-          : unpacked > plan.free
-            ? t(
-                "空间不足，请更换导出目录。",
-                "Not enough space. Choose a different folder.",
-              )
-            : "";
+    plan.free === 0
+      ? t("磁盘已满，请更换目录。", "Disk full. Choose another folder.")
+      : "";
   return { bytes, count, error };
 }
 export function ProgramList({
@@ -135,12 +116,45 @@ export function PackReview({
           {t("更改目录", "Change folder")}
         </button>
       </div>
-      <p>
-        {t(
-          "按压缩前大小预估空间。单文件上限 2 GiB，整包上限 128 GiB，含清单最多 100 万个文件。",
-          "Space estimate uses uncompressed sizes. Limits are 2 GiB per file, 128 GiB per pack and 1 million files including manifests.",
+      {bytes + plan.regular.metadata + (include ? plan.optional.metadata : 0) >
+        plan.free &&
+        !error && (
+          <p className="warning">
+            {t(
+              "压缩前大小超过可用空间。可以继续，建议选择空间更大的目录。",
+              "Uncompressed size exceeds free space. You can continue or choose a larger drive.",
+            )}
+          </p>
         )}
-      </p>
+      {plan.duplicates.length > 0 && (
+        <details className="programList">
+          <summary>
+            {t("同名模组已分别保留", "Same-title mods kept separately")} ·{" "}
+            {plan.duplicates.length}
+          </summary>
+          <div>
+            {plan.duplicates.map((name, i) => (
+              <small key={i}>{name}</small>
+            ))}
+          </div>
+        </details>
+      )}
+      {plan.unavailable.length > 0 && (
+        <details className="programList">
+          <summary>
+            {t(
+              "缺失项仅保留清单和顺序",
+              "Missing files · references and order retained",
+            )}{" "}
+            · {plan.unavailable.length}
+          </summary>
+          <div>
+            {plan.unavailable.map((name, i) => (
+              <small key={i}>{name}</small>
+            ))}
+          </div>
+        </details>
+      )}
       {plan.optional.count > 0 && (
         <div className="shareScope packOptional">
           <label>

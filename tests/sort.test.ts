@@ -171,9 +171,33 @@ describe("portable order", () => {
     expect(back.ids).toEqual(["l:Workshop-1", "l:moved", "s:4"]);
     expect(back.groups[0].ids[0]).toBe(back.ids[0]);
     expect(back.before![0][0]).toBe(back.cover);
-    expect(() =>
-      decode(portable(profile, items), [mod("l:mine", "unrelated")]),
-    ).toThrow();
+    const moved = decode(portable(profile, items), [mod("l:mine", "unrelated")]);
+    expect(moved.ids).not.toContain("l:mine");
+    expect(moved.sources?.[moved.ids[1]].title).toBe("l:mine");
+  });
+  it("keeps same-title entries distinct before and after installation", () => {
+    const mods = [mod("l:a", "Same"), mod("l:b", "Same"), mod("s:1", "Same")];
+    const source = { ...blank("Same"), ids: mods.map(m => m.id) };
+    const input = portable(source, mods);
+    const aliases = {"l:a":"l:a", "l:b":"l:b", "s:1":"l:Workshop-1"};
+    const expected = Object.values(aliases);
+    expect(decode(input, mods.slice(0,1), aliases).ids).toEqual(expected);
+    const result=decode(input, [mods[0],mod("l:b","Same [b]"),mod("l:Workshop-1","Same [Workshop-1]")],aliases);
+    expect(result.ids).toEqual(expected);
+    expect(result.sources?.["l:b"].title).toBe("Same [b]");
+    expect(result.sources?.["l:Workshop-1"].workshop).toBe("s:1");
+    expect(decode(input,mods.slice(0,1)).ids).toEqual(source.ids);
+  });
+  it("folds repeated IDs but keeps separate IDs for the same name", () => {
+    const source = {...profile, ids:["l:mine","l:mine","s:4"]};
+    const order=portable(source,items);
+    expect(order.ids).toEqual(["l:mine","s:4"]);
+    expect(decode(order,items).ids).toEqual(order.ids);
+  });
+  it("reads orders beyond ten thousand entries",()=>{
+    const mods=Array.from({length:10002},(_,i)=>mod("l:mod-"+i));
+    const input=portable({...blank("Large"),ids:mods.map(m=>m.id)},mods);
+    expect(decode(input,mods).ids).toEqual(input.ids);
   });
   it("reorders only shared rows and retains private mods and disabled states", () => {
     const incoming = { ...blank("B"), ids: ["s:4", "s:2", "s:1"] };

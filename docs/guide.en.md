@@ -1,6 +1,6 @@
 # Darkest Mod Studio · Illustrated user guide
 
-[Project home](../README.en.md) · [简体中文手册](guide.zh-CN.md) · [Download v0.1.9](https://github.com/harlan-pz/darkest-mod-studio/releases/tag/v0.1.9)
+[Project home](../README.en.md) · [简体中文手册](guide.zh-CN.md) · [Download v0.1.10](https://github.com/harlan-pz/darkest-mod-studio/releases/tag/v0.1.10)
 
 For the Steam edition of **Darkest Dungeon I** on Windows x64. Screenshots show the v0.1.6 and v0.1.7 interfaces with fictional campaigns, sample mods, illustrative values and icons. Click an image to enlarge it. Install the game, DLC and mods separately.
 
@@ -30,14 +30,14 @@ For the Steam edition of **Darkest Dungeon I** on Windows x64. Screenshots show 
 [Contents](#contents) · [简体中文](guide.zh-CN.md#setup)
 
 1. Install Darkest Dungeon I. Sign in to the Steam account you play on and let game and Workshop downloads finish. Run the game once through Steam, exit normally and wait for Steam Cloud.
-2. Expand **Assets** on the [release page](https://github.com/harlan-pz/darkest-mod-studio/releases/tag/v0.1.9). The file ending in `-x64-setup.exe` offers English and Simplified Chinese. The installer needs internet access if it has to install WebView2. For the standalone app, download `Darkest-Mod-Studio-0.1.9.exe`. Both use the same local settings.
-3. This build is **unsigned**. In the download folder, open PowerShell and run `Get-FileHash .\Darkest-Mod-Studio-0.1.9.exe -Algorithm SHA256`. Substitute the installer filename if needed. Compare the value with the corresponding line in the release’s `SHA256SUMS.txt`. A match checks file integrity only.
+2. Expand **Assets** on the [release page](https://github.com/harlan-pz/darkest-mod-studio/releases/tag/v0.1.10). The file ending in `-x64-setup.exe` offers English and Simplified Chinese. The installer needs internet access if it has to install WebView2. For the standalone app, download `Darkest-Mod-Studio-0.1.10.exe`. Both use the same local settings.
+3. This build is **unsigned**. In the download folder, open PowerShell and run `Get-FileHash .\Darkest-Mod-Studio-0.1.10.exe -Algorithm SHA256`. Substitute the installer filename if needed. Compare the value with the corresponding line in the release’s `SHA256SUMS.txt`. A match checks file integrity only.
 4. Studio scans Steam libraries automatically. If detection fails, click **Choose game folder** and select the Steam library containing the game, its `steamapps` folder or `DarkestDungeon`. Cancelling or choosing an invalid folder preserves your previous setting. Click **English** at the top right to switch from Chinese. This preference is independent of the game and installer. Preset names, aliases and original mod text stay as written.
 5. Check **Settings → Game setup** for Steam, account, game, Workshop and campaign status. Open or change the folder here, or pick **Use auto-detection** after a manual override. Click **Rescan** after switching accounts, installing content or updating mods. Check cloud sync in Steam itself.
 
 ![Game setup, library paths, launcher data and scan log in the lower half of Settings](screenshots/environment-en.png)
 
-Close older versions before upgrading. The first scan backs up existing settings to `%LOCALAPPDATA%\DarkestModStudio\upgrades\before-0.1.9`. To roll back, close all versions, copy your current settings somewhere safe, then copy the backed-up `studio.json` into the [data folder](#settings). Restore campaign progress separately from a [full slot backup](#backups).
+Close older versions before upgrading. The first scan backs up existing settings to `%LOCALAPPDATA%\DarkestModStudio\upgrades\before-0.1.10`. To roll back, close all versions, copy your current settings somewhere safe, then copy the backed-up `studio.json` into the [data folder](#settings). Restore campaign progress separately from a [full slot backup](#backups).
 
 <a id="campaigns"></a>
 
@@ -286,9 +286,11 @@ Choose **Mod library → Export** or **Presets → Export order / pack**. Check 
 
 **Local updates**　Same-name updates are unchecked by default. Confirming an update stores the old folder under `DarkestModStudio Backups` in the game directory. To roll back, find the old folder in **Settings → Open installation backups** and select that folder through Import. Installation leaves Workshop directories and campaign saves alone.
 
-**Space and trust**　Use v0.1.9 or later for packs containing programs. Review the selected mods and confirm trust for programs, scripts or DME content. Changing the selection resets your confirmation. Studio does not execute these programs. Plain ZIP, 7z and folder imports still reject Windows program files. Checksums only verify file integrity.
+**Matching titles and missing entries**　Expand the lists in the export preview to check local folders, Workshop IDs and missing items. Missing mods stay in the list. Archives, notes and nested backup projects stay inside their parent mod. When installing local copies, review the proposed folders and titles. Only installation copies are renamed.
 
-Limits are 2 GiB per file, 128 GiB unpacked, 1 million files including four pack manifests, and 10,000 mods. Allow space for extraction on the temporary drive and for the selected mods on the game drive. If both use the same drive, allow room for both copies. You can monitor or cancel a transfer. After cancelling installation, close the preview to release the extracted files.
+**Space and trust**　Use 0.1.10 or later on both ends. ZIP, 7z and folder imports support bundled programs too. Review the selected mods and confirm trust for programs, scripts or DME content. Changing the selection resets your confirmation. Import does not run bundled programs. Checksums verify file integrity.
+
+There are no fixed pack limits on file size, total unpacked size, file count or mod count. Available resources and file system limits still apply. Allow space for extraction on the temporary drive and for the selected mods on the game drive. If both use the same drive, allow room for both copies. You can monitor or cancel a transfer. After cancelling installation, close the preview to release the extracted files.
 
 <a id="editor"></a>
 
