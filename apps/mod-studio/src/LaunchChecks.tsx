@@ -20,6 +20,9 @@ type Comparison = {
   extra: Launch[];
 };
 export type Report = {
+  workshopRetry?: number[];
+  workshopInit?: WorkshopReadiness[];
+  workshopInitError?: string | null;
   account?: number;
   previousToken?: string;
   slot?: Slot;
@@ -31,10 +34,68 @@ export type Report = {
   elapsedSeconds?: number | null;
   incomplete: boolean;
   actual: Comparison | null;
+  mountPendingCount?: number | null;
   persisted: Comparison | null;
   profile: { applied: number; skipped: string[] } | null;
   errors: { count: number; messages: Record<string, number> };
 };
+type WorkshopReadiness = {
+  selected: number;
+  visible: number;
+  complete: boolean;
+  ready: number[];
+  pending: number[];
+  unresolved: number[];
+  timedOut: boolean;
+  waitMs: number;
+};
+export function workshopInitLines(r: Report) {
+  return [
+    ...(r.workshopInit ?? []).flatMap((init, index) => [
+      tr("Steam 工坊初始化") +
+        " · " +
+        (index + 1) +
+        " · " +
+        (init.timedOut ? tr("等待超时，已继续启动") : tr("启动前检查完成")) +
+        " · " +
+        (init.waitMs / 1000).toFixed(1) +
+        tr(" 秒"),
+      tr("订阅列表可见") +
+        " " +
+        init.visible +
+        " / " +
+        init.selected +
+        " · " +
+        (init.complete ? tr("已取得完整列表") : tr("列表未完整返回")),
+      tr("Steam 确认可用") + " " + init.ready.length + " / " + init.selected,
+      ...(init.pending.length
+        ? [
+            tr("已知未就绪") +
+              " · " +
+              init.pending.length +
+              " · " +
+              init.pending.join(", "),
+          ]
+        : []),
+      ...(init.unresolved.length
+        ? [
+            tr("Steam 状态未核实") +
+              " · " +
+              init.unresolved.length +
+              " · " +
+              init.unresolved.join(", "),
+          ]
+        : []),
+    ]),
+    ...(r.workshopInitError
+      ? [
+          tr("Steam 工坊初始化未完成，已尝试继续启动") +
+            " · " +
+            diagnostic(r.workshopInitError),
+        ]
+      : []),
+  ];
+}
 const names: Record<string, string> = {
   updated: "模组变动",
   launch: "无法启动战役",
@@ -53,6 +114,7 @@ const names: Record<string, string> = {
   spelling: "引用与已启用定义的大小写或空格不同",
   partial: "未能检查的文件数",
   steam: "Steam 订阅",
+  workshop_pending: "工坊下载或更新尚未完成",
   cache: "订阅状态未知",
   template: "开局模板",
   template_fallback: "由游戏创建战役",
@@ -210,12 +272,27 @@ export function summary(r: Report) {
         ? tr("实际挂载已核对") + " " + r.actual.count + " / " + r.expected
         : tr("实际挂载未核实"))
     );
+  if (r.mountPendingCount != null && !r.finished) return mountPendingText(r);
   if (r.errors.count) return tr("游戏报错") + " × " + r.errors.count;
   if (r.actual)
     return tr("实际挂载已核对") + " · " + r.actual.count + " / " + r.expected;
+  if (r.mountPendingCount != null) return mountPendingText(r);
   if (r.finished) return tr("游戏已退出，实际挂载未核实");
   if (r.profile) return tr("清单已应用，实际挂载未核实");
   return tr("实际挂载未核实");
+}
+export function mountPendingText(r: Report) {
+  return (
+    tr(
+      r.finished
+        ? "游戏已退出，实际挂载未核实"
+        : "等待游戏加载完成，实际挂载待核实",
+    ) +
+    " · " +
+    r.mountPendingCount +
+    " / " +
+    r.expected
+  );
 }
 export function LaunchDetails({
   r,
@@ -280,6 +357,19 @@ export function LaunchDetails({
           <small>{notice.hint}</small>
         </div>
       )}
+      {!!r.workshopRetry?.length && (
+        <div>
+          <strong>{tr("首次加载跳过工坊项目，已自动重试一次")}</strong>
+          <small>{r.workshopRetry.join(", ")}</small>
+        </div>
+      )}
+      {!!workshopInitLines(r).length && (
+        <div>
+          {workshopInitLines(r).map((line, index) => (
+            <small key={index}>{line}</small>
+          ))}
+        </div>
+      )}
       {r.elapsedSeconds != null && (
         <div>
           <strong>{tr("运行时长")}</strong>
@@ -295,8 +385,17 @@ export function LaunchDetails({
           <b>{exitCodeText(r.exitCode)}</b>
         </div>
       )}
-      {row("实际挂载 · DME", r.actual)}
-      {!r.actual && <small>{tr("需安装新版 DME 才能核实实际挂载。")}</small>}
+      {r.actual || r.mountPendingCount == null ? (
+        row("实际挂载 · DME", r.actual)
+      ) : (
+        <div>
+          <strong>{tr("实际挂载 · DME")}</strong>
+          <small>{mountPendingText(r)}</small>
+        </div>
+      )}
+      {!r.actual && r.mountPendingCount == null && r.finished && (
+        <small>{tr("需安装新版 DME 才能核实实际挂载。")}</small>
+      )}
       {r.profile && (
         <div>
           <strong>{tr("游戏应用清单")}</strong>

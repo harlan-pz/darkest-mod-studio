@@ -2,8 +2,10 @@ import { expect, it } from "vitest";
 import {
   summary,
   skippedReason,
+  workshopInitLines,
   type Report,
 } from "../apps/mod-studio/src/LaunchChecks";
+import { loadAlert, skippedIds } from "../apps/mod-studio/src/health";
 import { diagnosticFile } from "../apps/mod-studio/src/Diagnostics";
 import { setLanguage } from "../apps/mod-studio/src/i18n";
 
@@ -83,6 +85,81 @@ const failed: Report = {
   profile: null,
   errors: { count: 0, messages: {} },
 };
+
+it("Steam 初始化诊断区分 375 项订阅未同步、下载缺项和成功重试", () => {
+  const ids = Array.from({ length: 375 }, (_, i) => i + 1);
+  const report: Report = {
+    ...failed,
+    workshopInit: [
+      {
+        selected: 375,
+        visible: 0,
+        complete: false,
+        ready: [],
+        pending: [],
+        unresolved: ids,
+        timedOut: true,
+        waitMs: 30000,
+      },
+      {
+        selected: 375,
+        visible: 375,
+        complete: true,
+        ready: ids.slice(0, 374),
+        pending: [375],
+        unresolved: [],
+        timedOut: false,
+        waitMs: 1500,
+      },
+    ],
+  };
+  const lines = workshopInitLines(report).join("\n");
+  expect(lines).toContain("订阅列表可见 0 / 375 · 列表未完整返回");
+  expect(lines).toContain("Steam 状态未核实 · 375");
+  expect(lines).toContain("Steam 确认可用 374 / 375");
+  expect(lines).toContain("已知未就绪 · 1 · 375");
+  try {
+    setLanguage("en");
+    expect(workshopInitLines(report).join("\n")).toContain(
+      "Ready according to Steam 374 / 375",
+    );
+  } finally {
+    setLanguage("zh-CN");
+  }
+});
+
+it("384 项慢加载的部分挂载只显示进度，完成后才报告真实缺项", () => {
+  const report: Report = {
+    ...failed,
+    expected: 384,
+    failed: false,
+    finished: false,
+    mountPendingCount: 9,
+    exitCode: null,
+  };
+  expect(summary(report)).toContain("待核实 · 9 / 384");
+  expect(loadAlert(report)).toBe("");
+  expect(skippedIds(report)).toEqual([]);
+  expect(summary({ ...report, finished: true })).toContain("未核实 · 9 / 384");
+  const missing = Array.from({ length: 375 }, (_, i) => ({
+    name: String(i + 10),
+    source: "Steam" as const,
+  }));
+  expect(
+    loadAlert({
+      ...report,
+      mountPendingCount: null,
+      actual: { matched: false, count: 9, missing, extra: [] },
+    }),
+  ).toContain("缺少 375");
+  expect(
+    summary({
+      ...report,
+      mountPendingCount: null,
+      actual: { matched: true, count: 384, missing: [], extra: [] },
+    }),
+  ).toContain("已核对 · 384 / 384");
+});
 
 it("相同退出码和时长按日志区分启动、进入游戏和退出阶段", () => {
   expect(summary({ ...failed, exitPhase: "startup" })).toContain("启动时闪退");

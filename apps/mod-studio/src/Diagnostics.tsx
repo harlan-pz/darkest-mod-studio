@@ -19,6 +19,8 @@ import {
   exitCodeText,
   exitNotice,
   summary,
+  mountPendingText,
+  workshopInitLines,
   type Issue,
   type Report,
 } from "./LaunchChecks";
@@ -96,6 +98,14 @@ export function reportText(entry: Entry, items: Mod[]) {
     "Darkest Mod Studio · " + new Date(entry.time).toISOString(),
     "Steam " + (entry.index + 1) + " · " + entry.estate + " · " + entry.plan,
     journalLabel(entry),
+    ...(report ? workshopInitLines(report) : []),
+    ...(report?.workshopRetry?.length
+      ? [
+          tr("首次加载跳过工坊项目，已自动重试一次") +
+            " · " +
+            report.workshopRetry.join(", "),
+        ]
+      : []),
     ...(notice ? [notice.hint] : []),
     ...(report?.elapsedSeconds != null
       ? [tr("运行时长") + " · " + report.elapsedSeconds + tr(" 秒")]
@@ -117,7 +127,9 @@ export function reportText(entry: Entry, items: Mod[]) {
     ),
     ...(report
       ? [
-          comparison(tr("实际挂载 · DME"), report.actual),
+          report.actual || report.mountPendingCount == null
+            ? comparison(tr("实际挂载 · DME"), report.actual)
+            : tr("实际挂载 · DME") + " · " + mountPendingText(report),
           comparison(tr("存档记录"), report.persisted),
           ...(report.profile
             ? [

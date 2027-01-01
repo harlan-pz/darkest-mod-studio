@@ -18,20 +18,54 @@ const NAMES: [&str; 8] = [
 ];
 const FAILED: &str = "Steam 无法核实开局文件，已取消启动。请等待同步完成后重新扫描并核对槽位。";
 
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkshopReadiness {
+    pub selected: usize,
+    pub visible: usize,
+    pub complete: bool,
+    pub ready: Vec<u64>,
+    pub pending: Vec<u64>,
+    pub unresolved: Vec<u64>,
+    pub timed_out: bool,
+    pub wait_ms: u64,
+}
+
+pub struct Warmup {
+    stage: Option<tempfile::TempDir>,
+    child: Option<std::process::Child>,
+    pub readiness: Option<WorkshopReadiness>,
+}
+
+impl Drop for Warmup {
+    fn drop(&mut self) {
+        if let Some(stage) = &self.stage {
+            let _ = fs::write(stage.path().join("stop"), []);
+        }
+        if let Some(mut child) = self.child.take() {
+            let stage = self.stage.take();
+            std::thread::spawn(move || {
+                let _ = child.wait();
+                drop(stage);
+            });
+        }
+    }
+}
+
 pub fn prepare<'a>(
     l: &Locations,
     index: usize,
     rules: Option<&campaign::Rules>,
     ids: &[String],
     mods: impl IntoIterator<Item = &'a catalog::Entry>,
-) -> Result<(), String> {
+) -> Result<Option<Warmup>, String> {
     let workshop = ids
         .iter()
         .filter_map(|id| id.strip_prefix("s:"))
         .filter_map(|s| s.parse::<u64>().ok())
         .collect::<Vec<_>>();
     if rules.is_none() && workshop.is_empty() {
-        return Ok(());
+        return Ok(None);
     }
     let stage = tempfile::Builder::new()
         .prefix("opening-")
@@ -68,12 +102,17 @@ pub fn prepare<'a>(
         }
         std::thread::sleep(Duration::from_millis(50));
     }
-    // Reap asynchronously so Steam shutdown cannot race the game's first UGC query.
-    std::thread::spawn(move || {
-        let _ = helper.wait();
-    });
+    let readiness = fs::read(stage.path().join("workshop-status.json"))
+        .ok()
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok());
+    // Keep the helper and its Steam application context alive across the game handoff.
+    let warmup = Warmup {
+        stage: Some(stage),
+        child: Some(helper),
+        readiness,
+    };
     if rules.is_none() {
-        return Ok(());
+        return Ok(Some(warmup));
     }
     let slot = saves::slot(l, index)?;
     for entry in fs::read_dir(source).map_err(err)? {
@@ -84,7 +123,7 @@ pub fn prepare<'a>(
             return Err(FAILED.into());
         }
     }
-    Ok(())
+    Ok(Some(warmup))
 }
 
 pub fn helper() -> Result<(), String> {
@@ -117,12 +156,83 @@ pub fn helper() -> Result<(), String> {
 fn installed(flags: u32) -> bool {
     flags & 5 == 5 && flags & (8 | 16 | 32) == 0
 }
+
+// Item state and subscription enumeration are separate Steamworks queries.
+// Require a complete enumeration containing every requested Workshop ID.
+fn listed(total: u32, returned: u32, ids: &mut [u64], expected: &[u64]) -> bool {
+    if returned != total || total as usize != ids.len() {
+        return false;
+    }
+    ids.sort_unstable();
+    expected.iter().all(|id| ids.binary_search(id).is_ok())
+}
+
+fn classify_workshop(
+    expected: &[u64],
+    subscriptions: &[u64],
+    complete: bool,
+    known_pending: &BTreeSet<u64>,
+    mut state: impl FnMut(u64) -> (u32, bool),
+) -> WorkshopReadiness {
+    let mut result = WorkshopReadiness {
+        selected: expected.len(),
+        complete,
+        ..Default::default()
+    };
+    for &id in expected {
+        let visible = subscriptions.binary_search(&id).is_ok();
+        if visible {
+            result.visible += 1;
+        }
+        let (flags, info) = if visible { state(id) } else { (0, false) };
+        if complete && visible && installed(flags) && info {
+            result.ready.push(id);
+        } else if known_pending.contains(&id) || (visible && flags & (8 | 16 | 32) != 0) {
+            result.pending.push(id);
+        } else {
+            result.unresolved.push(id);
+        }
+    }
+    result
+}
+
+#[test]
+fn workshop_enumeration_must_include_the_loadout() {
+    assert!(!listed(3, 2, &mut [42, 11, 0], &[42]));
+    assert!(!listed(2, 2, &mut [42, 11], &[11, 7]));
+    assert!(listed(3, 3, &mut [42, 7, 11], &[11, 42]));
+}
 #[test]
 fn workshop_state_must_be_ready() {
     assert!(installed(5));
     for state in [0, 1, 4, 13, 21, 37] {
         assert!(!installed(state))
     }
+}
+
+#[test]
+fn large_workshop_requires_verified_visibility_but_downloads_can_continue() {
+    let expected: Vec<_> = (1..=375).collect();
+    let none = BTreeSet::new();
+    let cold = classify_workshop(&expected, &[], true, &none, |_| (5, true));
+    assert_eq!(cold.ready.len(), 0);
+    assert_eq!(cold.unresolved.len(), 375);
+    let incomplete = classify_workshop(&expected, &expected, false, &none, |_| (5, true));
+    assert_eq!(incomplete.unresolved.len(), 375);
+    let ready = classify_workshop(&expected, &expected, true, &none, |_| (5, true));
+    assert_eq!(ready.ready.len(), 375);
+    assert!(ready.unresolved.is_empty());
+    let downloading = BTreeSet::from([374, 375]);
+    let partial = classify_workshop(&expected, &expected, true, &downloading, |id| {
+        if id >= 374 {
+            (17, false)
+        } else {
+            (5, true)
+        }
+    });
+    assert_eq!(partial.ready.len(), 373);
+    assert_eq!(partial.pending, vec![374, 375]);
+    assert!(partial.unresolved.is_empty());
 }
 
 fn register(account: u32, index: usize, source: &Path) -> Result<(), String> {
@@ -201,6 +311,16 @@ fn register(account: u32, index: usize, source: &Path) -> Result<(), String> {
             .get::<FileCheck>(b"SteamAPI_ISteamRemoteStorage_FileDelete")
             .map_err(err)?;
         let ugc = dll.get::<Getter>(b"SteamAPI_SteamUGC_v016").map_err(err)?;
+        let count = dll
+            .get::<unsafe extern "C" fn(Interface) -> u32>(
+                b"SteamAPI_ISteamUGC_GetNumSubscribedItems",
+            )
+            .map_err(err)?;
+        let enumerate = dll
+            .get::<unsafe extern "C" fn(Interface, *mut u64, u32) -> u32>(
+                b"SteamAPI_ISteamUGC_GetSubscribedItems",
+            )
+            .map_err(err)?;
         let state = dll
             .get::<unsafe extern "C" fn(Interface, u64) -> u32>(b"SteamAPI_ISteamUGC_GetItemState")
             .map_err(err)?;
@@ -223,26 +343,62 @@ fn register(account: u32, index: usize, source: &Path) -> Result<(), String> {
             }
             if !expected.is_empty() {
                 let api = ugc();
+                let start = Instant::now();
+                let known_pending: BTreeSet<_> = expected
+                    .iter()
+                    .copied()
+                    .filter(|id| {
+                        let num = id.to_string();
+                        protection::workshop_waiting(&l, &num)
+                    })
+                    .collect();
+                let mut readiness =
+                    classify_workshop(&expected, &[], false, &known_pending, |_| (0, false));
                 if !api.is_null() {
-                    let start = Instant::now();
                     let mut stable = 0;
+                    let mut subscriptions = Vec::new();
                     loop {
                         callbacks();
-                        let pending = expected.iter().find(|&&id| {
-                            let mut path = [0i8; 2048];
-                            let mut size = 0;
-                            let mut stamp = 0;
-                            !installed(state(api, id))
-                                || !info(
-                                    api,
-                                    id,
-                                    &mut size,
-                                    path.as_mut_ptr(),
-                                    path.len() as u32,
-                                    &mut stamp,
+                        let total = count(api);
+                        if total > 1_000_000 {
+                            break;
+                        }
+                        subscriptions.resize(total as usize, 0u64);
+                        let returned = if total == 0 {
+                            0
+                        } else {
+                            enumerate(api, subscriptions.as_mut_ptr(), total)
+                        };
+                        let complete = listed(total, returned, &mut subscriptions, &[]);
+                        if !complete {
+                            subscriptions.truncate(returned.min(total) as usize);
+                            subscriptions.sort_unstable();
+                        }
+                        readiness = classify_workshop(
+                            &expected,
+                            &subscriptions,
+                            complete,
+                            &known_pending,
+                            |id| {
+                                let mut path = [0i8; 2048];
+                                let mut size = 0;
+                                let mut stamp = 0;
+                                let flags = state(api, id);
+                                (
+                                    flags,
+                                    installed(flags)
+                                        && info(
+                                            api,
+                                            id,
+                                            &mut size,
+                                            path.as_mut_ptr(),
+                                            path.len() as u32,
+                                            &mut stamp,
+                                        ),
                                 )
-                        });
-                        if pending.is_none() {
+                            },
+                        );
+                        if complete && readiness.unresolved.is_empty() {
                             stable += 1
                         } else {
                             stable = 0
@@ -250,13 +406,22 @@ fn register(account: u32, index: usize, source: &Path) -> Result<(), String> {
                         if stable >= 6 {
                             break;
                         }
-                        if start.elapsed() > Duration::from_secs(12) {
-                            // After the bounded wait, let the game attempt the selected loadout.
+                        if start.elapsed() >= Duration::from_secs(30) {
+                            // Allow the game to attempt the selected loadout after the bounded wait.
                             break;
                         }
                         std::thread::sleep(Duration::from_millis(250));
                     }
+                    readiness.timed_out = stable < 6;
+                } else {
+                    readiness.timed_out = true;
                 }
+                readiness.wait_ms = start.elapsed().as_millis() as u64;
+                fs::write(
+                    base.join("workshop-status.json"),
+                    serde_json::to_vec(&readiness).map_err(err)?,
+                )
+                .map_err(err)?;
             }
             if !seed {
                 return Ok(());
@@ -299,7 +464,10 @@ fn register(account: u32, index: usize, source: &Path) -> Result<(), String> {
             }
             if !expected.is_empty() {
                 // Keep the application context through the initial mount phase.
-                for _ in 0..80 {
+                for _ in 0..1200 {
+                    if base.join("stop").exists() || !base.exists() {
+                        break;
+                    }
                     callbacks();
                     std::thread::sleep(Duration::from_millis(100));
                 }

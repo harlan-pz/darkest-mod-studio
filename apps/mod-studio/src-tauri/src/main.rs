@@ -10,6 +10,7 @@ mod packs;
 mod protection;
 mod saves;
 mod steam_opening;
+mod workshop;
 use catalog::{Catalog, Locations};
 use serde_json::{json, Value};
 use std::{
@@ -333,7 +334,8 @@ fn start(
     let run = dir.join(format!("{}", saves::now()));
     let report = run.with_extension("mounts");
     cmd.env("DMS_MOUNT_REPORT", &report);
-    let old_log = monitor::stamp(&l.game.join("app.log"));
+    let log = l.game.join("app.log");
+    let mut old_log = monitor::stamp(&log);
     let old_save = monitor::stamp(&slot.join("persist.game.json"));
     let file = if needs_profile(&saved, &options) {
         let file = run.with_extension("json");
@@ -348,26 +350,119 @@ fn start(
             cmd.arg("-skiptutorial");
         }
     }
-    steam_opening::prepare(l, i, rules, ids, ids.iter().filter_map(|id| items.get(id)))?;
+    let (warmup, mut workshop_init_error) =
+        match steam_opening::prepare(l, i, rules, ids, ids.iter().filter_map(|id| items.get(id))) {
+            Ok(warmup) => (warmup, None),
+            Err(reason) if rules.is_none() => (None, Some(reason)),
+            Err(reason) => return Err(reason),
+        };
+    let mut workshop_init = Vec::new();
+    if let Some(readiness) = warmup.as_ref().and_then(|w| w.readiness.clone()) {
+        workshop_init.push(readiness);
+    }
+    let mut warmups: Vec<_> = warmup.into_iter().collect();
+    let current = catalog::locations()?;
+    if current.account != l.account || current.game != l.game || current.steam != l.steam {
+        return Err("Steam 账号或游戏路径已变化，请重新扫描".into());
+    }
     if rules.is_none() {
         saves::verify(&slot, token)?;
     }
-    let child = match cmd.spawn() {
-        Ok(child) => child,
-        Err(e) => {
-            if rules.is_some() {
-                // Keep the seeded slot visible to backup and recovery.
-                return Err(format!(
-                    "启动失败，开局文件保留在 {}。请重新扫描后备份并清空该槽。{e}",
-                    slot.display()
-                ));
+    let workshop_file = file
+        .as_ref()
+        .filter(|_| ids.iter().any(|id| id.starts_with("s:")));
+    // A custom start has already been registered once. A retry must neither
+    // re-seed it nor treat that just-created slot as empty.
+    let baseline = if workshop_file.is_some() {
+        saves::describe(&slot)?["token"]
+            .as_str()
+            .ok_or("无法确认存档状态")?
+            .to_owned()
+    } else {
+        String::new()
+    };
+    if rules.is_none() && workshop_file.is_some() && baseline != token {
+        return Err("存档已变化，请重新扫描".into());
+    }
+    let mut retried = Vec::new();
+    let mut started;
+    let child = loop {
+        started = std::time::Instant::now();
+        let mut child = match cmd.spawn() {
+            Ok(child) => child,
+            Err(e) => {
+                if rules.is_some() {
+                    // Keep the seeded slot visible to backup and recovery.
+                    return Err(format!(
+                        "启动失败，开局文件保留在 {}。请重新扫描后备份并清空该槽。{e}",
+                        slot.display()
+                    ));
+                }
+                return Err(err(e));
             }
-            return Err(err(e));
+        };
+        let Some(path) = workshop_file else {
+            break child;
+        };
+        if !retried.is_empty() {
+            break child;
         }
+        let missed = workshop::check_import(
+            &mut child,
+            &log,
+            path,
+            options["mods"].as_array().unwrap(),
+            &slot,
+            &baseline,
+            started,
+            workshop_init
+                .last()
+                .map(|r| r.pending.as_slice())
+                .unwrap_or(&[]),
+        )?;
+        if missed.is_empty() {
+            break child;
+        }
+        retried = missed;
+        std::thread::sleep(std::time::Duration::from_millis(900));
+        idle()?;
+        let current = catalog::locations()?;
+        if current.account != l.account || current.game != l.game || current.steam != l.steam {
+            return Err("Steam 账号或游戏路径已变化，请重新扫描".into());
+        }
+        saves::verify(&slot, &baseline)?;
+        if fs::read(path).map_err(err)? != options.to_string().as_bytes() {
+            return Err("启动清单已变化，请重新扫描".into());
+        }
+        // Re-query Steam after a failed handoff, keeping the first context alive
+        // until the second helper is ready. Never seed the campaign twice.
+        match steam_opening::prepare(&current, i, None, ids, std::iter::empty()) {
+            Ok(next_warmup) => {
+                if let Some(readiness) = next_warmup.as_ref().and_then(|w| w.readiness.clone()) {
+                    workshop_init.push(readiness);
+                }
+                warmups.extend(next_warmup);
+            }
+            Err(reason) => workshop_init_error = Some(reason),
+        }
+        idle()?;
+        let current = catalog::locations()?;
+        if current.account != l.account || current.game != l.game || current.steam != l.steam {
+            return Err("Steam 账号或游戏路径已变化，请重新扫描".into());
+        }
+        saves::verify(&slot, &baseline)?;
+        if fs::read(path).map_err(err)? != options.to_string().as_bytes() {
+            return Err("启动清单已变化，请重新扫描".into());
+        }
+        old_log = monitor::stamp(&log);
     };
     let pid = child.id();
     *state.session.lock().map_err(err)? = Some(monitor::Session {
-        started: std::time::Instant::now(),
+        started,
+        retried,
+        warmups,
+        workshop_init,
+        workshop_init_error,
         child,
         slot,
         game: l.game.clone(),
@@ -380,6 +475,8 @@ fn start(
         index: i,
         previous_token: token.to_owned(),
         last: None,
+        confirmed: None,
+        gameplay: false,
     });
     Ok(json!({"pid":pid}))
 }
@@ -442,6 +539,40 @@ fn operate(req: Request, state: State<Data>) -> Reply {
             }
             if let Err(reason) = check_workshop(&l, &items, &req.ids) {
                 issues.push(json!({"block":true,"kind":"steam","detail":reason}));
+            }
+            let active = environment::active_subscriptions(&l);
+            let pending: Vec<_> = req
+                .ids
+                .iter()
+                .filter_map(|id| {
+                    let num = id
+                        .strip_prefix("s:")
+                        .filter(|s| s.parse::<u64>().is_ok_and(|n| n > 0))?;
+                    (active.as_ref().is_none_or(|a| a.contains(num))
+                        && protection::workshop_waiting(&l, num))
+                    .then_some((id, num))
+                })
+                .collect();
+            if !pending.is_empty() {
+                // The selected IDs remain in the plan; only Steam decides whether they mount.
+                issues.retain(|issue| {
+                    !(issue["kind"] == "missing"
+                        && pending
+                            .iter()
+                            .any(|(id, _)| issue["owner"].as_str() == Some(id.as_str())))
+                });
+                let labels = pending
+                    .iter()
+                    .map(|(id, num)| {
+                        let title = items
+                            .get(*id)
+                            .and_then(|m| m.record["title"].as_str())
+                            .unwrap_or(num);
+                        format!("{title} ({num})")
+                    })
+                    .collect::<Vec<_>>();
+                issues.push(json!({"block":false,"kind":"workshop_pending","count":pending.len(),
+                    "detail":format!("以下所选工坊项目可能仍在下载、更新或等待同步。建议在 Steam 下载页面确认完成后重新扫描。可以继续启动，游戏可能跳过这些模组，已有战役的内容可能受影响。\n{}", labels.join("、"))}));
             }
             if req.ids.iter().any(|id| {
                 items

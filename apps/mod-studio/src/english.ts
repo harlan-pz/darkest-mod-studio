@@ -198,6 +198,11 @@ export const english: Readonly<Record<string, string>> = {
   "游戏已退出，实际挂载未核实": "Game exited. Mounts unverified.",
   "清单已应用，实际挂载未核实": "Preset applied. Mounts unverified.",
   实际挂载未核实: "Mounts unverified",
+  "等待游戏加载完成，实际挂载待核实":
+    "Waiting for game loading to finish. Mounts pending verification",
+  工坊下载或更新尚未完成: "Workshop download or update incomplete",
+  "以下所选工坊项目可能仍在下载、更新或等待同步。建议在 Steam 下载页面确认完成后重新扫描。可以继续启动，游戏可能跳过这些模组，已有战役的内容可能受影响。\n{}":
+    "The following selected Workshop items may still be downloading, updating, or waiting to sync. Check Steam Downloads and rescan after completion. You can continue launching, but the game may skip these mods and existing campaign content may be affected.\n{}",
   顺序一致: "Order matches",
   列表或顺序不一致: "List or order differs",
   缺少: "Missing",
@@ -207,6 +212,25 @@ export const english: Readonly<Record<string, string>> = {
   "需安装新版 DME 才能核实实际挂载。":
     "Mount verification requires the latest DME.",
   游戏应用清单: "Game loadout",
+  "首次加载跳过工坊项目，已自动重试一次":
+    "Workshop items skipped on first load. Retried once.",
+  "Steam 工坊初始化": "Steam Workshop initialization",
+  "等待超时，已继续启动": "Readiness wait timed out; launch continued",
+  启动前检查完成: "Pre-launch check complete",
+  订阅列表可见: "Visible subscriptions",
+  已取得完整列表: "Complete list returned",
+  列表未完整返回: "Incomplete list returned",
+  "Steam 确认可用": "Ready according to Steam",
+  已知未就绪: "Known unavailable",
+  "Steam 状态未核实": "Steam status unverified",
+  "Steam 工坊初始化未完成，已尝试继续启动":
+    "Steam Workshop initialization incomplete; attempted launch anyway",
+  "Steam 返回的工坊订阅列表不完整，请等待同步后重新扫描":
+    "Incomplete Workshop subscription list. Wait for Steam to sync and rescan.",
+  "Steam 账号或游戏路径已变化，请重新扫描":
+    "The Steam account or game path changed. Rescan before launching.",
+  "启动清单已变化，请重新扫描":
+    "The launch file changed. Rescan before launching.",
   跳过: "Skipped",
   存档记录: "Saved loadout",
   无法读取本次启动记录: "Could not read the launch report",

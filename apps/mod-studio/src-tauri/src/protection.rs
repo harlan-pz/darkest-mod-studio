@@ -66,27 +66,45 @@ pub fn workshop_status(account: u32, ids: Vec<String>) -> Reply {
             .strip_prefix("s:")
             .filter(|s| s.parse::<u64>().is_ok_and(|n| n > 0))
             .ok_or("无效的工坊 ID")?;
-        let path = loc.workshop.join(num);
-        let pending = loc
-            .workshop
-            .parent()
-            .and_then(Path::parent)
-            .is_some_and(|w| w.join("downloads").join("262060").join(num).exists());
         let status = if active.as_ref().is_some_and(|a| !a.contains(num)) {
             "subscribe"
-        } else if !pending && path.join("project.xml").is_file() {
-            "detected"
-        } else {
+        } else if workshop_waiting(&loc, num) {
             "waiting"
+        } else {
+            "detected"
         };
         states.insert(id, json!(status));
     }
     Ok(Value::Object(states))
 }
 
+pub fn workshop_waiting(loc: &Locations, num: &str) -> bool {
+    let pending = loc
+        .workshop
+        .parent()
+        .and_then(Path::parent)
+        .is_some_and(|w| w.join("downloads").join("262060").join(num).exists());
+    pending || !loc.workshop.join(num).join("project.xml").is_file()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn workshop_waiting_distinguishes_missing_staged_and_ready_files() {
+        let tmp = tempfile::tempdir().unwrap();
+        let loc = Locations {
+            workshop: tmp.path().join("content/262060"),
+            ..Default::default()
+        };
+        assert!(workshop_waiting(&loc, "123"));
+        let item = loc.workshop.join("123");
+        fs::create_dir_all(&item).unwrap();
+        fs::write(item.join("project.xml"), "<Project/>").unwrap();
+        assert!(!workshop_waiting(&loc, "123"));
+        fs::create_dir_all(tmp.path().join("downloads/262060/123")).unwrap();
+        assert!(workshop_waiting(&loc, "123"));
+    }
     #[test]
     fn large_imported_settings_survive_reload_and_upgrade() {
         let temp = tempfile::tempdir().unwrap();

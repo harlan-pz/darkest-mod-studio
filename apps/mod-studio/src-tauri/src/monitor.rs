@@ -8,6 +8,10 @@ use std::{
 };
 
 pub struct Session {
+    pub retried: Vec<u64>,
+    pub warmups: Vec<steam_opening::Warmup>,
+    pub workshop_init: Vec<steam_opening::WorkshopReadiness>,
+    pub workshop_init_error: Option<String>,
     pub started: std::time::Instant,
     pub child: Child,
     pub game: PathBuf,
@@ -21,9 +25,30 @@ pub struct Session {
     pub index: usize,
     pub previous_token: String,
     pub last: Option<Value>,
+    pub confirmed: Option<Value>,
+    pub gameplay: bool,
 }
 pub fn stamp(path: &Path) -> Option<SystemTime> {
     fs::metadata(path).ok()?.modified().ok()
+}
+
+// A valid snapshot can still describe an intermediate loadout. Only publish
+// a discrepancy after the game has reached its interactive campaign state.
+fn observe_mounts(
+    last: &mut Option<Value>,
+    confirmed: &mut Option<Value>,
+    list: Value,
+    gameplay: bool,
+    running: bool,
+) {
+    if running {
+        *last = Some(list.clone());
+        if gameplay && (confirmed.is_none() || list != json!([])) {
+            *confirmed = Some(list);
+        }
+    } else if last.is_none() {
+        *last = Some(list);
+    }
 }
 
 fn mounts(text: &str, pid: u32) -> Option<Value> {
@@ -50,6 +75,19 @@ fn compare(expected: &Value, actual: &Value) -> Value {
     let missing = want.iter().filter(|m| !got.contains(m)).collect::<Vec<_>>();
     let extra = got.iter().filter(|m| !want.contains(m)).collect::<Vec<_>>();
     json!({"matched":want==got,"count":got.len(),"missing":missing,"extra":extra})
+}
+fn gameplay_started(text: &str) -> bool {
+    text.lines().any(|line| {
+        let Some((stamp, msg)) = line.split_once("] [INFO] [General] ") else {
+            return false;
+        };
+        stamp.starts_with('[')
+            && stamp.len() == 20
+            && matches!(
+                msg.trim(),
+                "TownController: m_IsInputActive=1" | "DungeonController: m_IsInputActive=1"
+            )
+    })
 }
 // The same exit code can occur during loading, play or shutdown. Only use
 // this launch's log. A mount or a save write does not prove the game was playable.
@@ -134,14 +172,32 @@ impl Session {
             .file
             .as_ref()
             .and_then(|f| launch_report(&text, &f.to_string_lossy().replace('\\', "/")));
+        self.gameplay |= gameplay_started(&text);
+        if self.gameplay || exit.is_some() {
+            self.warmups.clear();
+        }
+        let shutting_down = exit_phase(&text, complete, 0) == Some("shutdown");
         if let Ok(raw) = fs::read_to_string(&self.report) {
             if let Some(list) = mounts(&raw, pid) {
-                if list != json!([]) || self.last.is_none() || exit.is_none() {
-                    self.last = Some(list);
-                }
+                observe_mounts(
+                    &mut self.last,
+                    &mut self.confirmed,
+                    list,
+                    self.gameplay,
+                    !shutting_down && exit.is_none(),
+                );
             }
         }
-        let actual = self.last.as_ref().map(|list| compare(&self.expected, list));
+        let actual = self
+            .confirmed
+            .as_ref()
+            .map(|list| compare(&self.expected, list));
+        let mount_pending_count = self
+            .last
+            .as_ref()
+            .filter(|_| actual.is_none())
+            .and_then(Value::as_array)
+            .map(Vec::len);
         let path = self.slot.join("persist.game.json");
         let changed = stamp(&path) != self.old_save;
         let fresh = self.previous_token == "empty";
@@ -162,10 +218,10 @@ impl Session {
         let persisted = save.as_ref().map(|s| compare(&self.expected, &s["mods"]));
         Ok(
             json!({"pid":pid,"finished":exit.is_some(),"exitCode":exit.and_then(|s|s.code()),"failed":exit.is_some_and(|s|!s.success()),
-          "exitPhase":phase,"elapsedSeconds":elapsed,
+          "exitPhase":phase,"elapsedSeconds":elapsed,"workshopRetry":self.retried,"workshopInit":self.workshop_init,"workshopInitError":self.workshop_init_error,
           "account":self.account,"slot":updated,"previousToken":self.previous_token,
           "incomplete":exit.is_some() && fresh && save.is_none(),"expected":self.expected.as_array().map(Vec::len),
-          "actual":actual,"persisted":persisted,"profile":applied,"errors":messages(&text)}),
+          "actual":actual,"mountPendingCount":mount_pending_count,"persisted":persisted,"profile":applied,"errors":messages(&text)}),
         )
     }
 }
@@ -190,6 +246,50 @@ mod tests {
 [2026-12-30 10:59:54] [INFO] [General] Network::MultiplayerAPI::RemoveGameCommandHandler 7366256\r\n\r\n\
 [2026-12-30 10:59:54] [INFO] [General] Network::MultiplayerAPI::RemoveGameCommandHandler test 7366256\r\n\
 [2026-12-30 10:59:54] [INFO] [General] Network::MultiplayerAPI::RemoveGameCommandHandler: Success: 1\r\n";
+
+    #[test]
+    fn long_loading_snapshots_are_not_confirmed_until_gameplay() {
+        let mods = json!((1..=384)
+            .map(|id| json!({"source":"Steam","name":id.to_string()}))
+            .collect::<Vec<_>>());
+        let partial = json!(&mods.as_array().unwrap()[..9]);
+        let mut last = None;
+        let mut confirmed = None;
+        for _ in 0..100 {
+            observe_mounts(
+                &mut last,
+                &mut confirmed,
+                partial.clone(),
+                gameplay_started(START),
+                true,
+            );
+            assert!(confirmed.is_none());
+            assert_eq!(last.as_ref().unwrap().as_array().unwrap().len(), 9);
+        }
+        observe_mounts(
+            &mut last,
+            &mut confirmed,
+            mods.clone(),
+            gameplay_started(TOWN),
+            true,
+        );
+        assert_eq!(compare(&mods, confirmed.as_ref().unwrap())["matched"], true);
+        observe_mounts(&mut last, &mut confirmed, json!([]), true, false);
+        assert_eq!(confirmed, Some(mods.clone()));
+        let mut last = None;
+        let mut confirmed = None;
+        observe_mounts(&mut last, &mut confirmed, partial.clone(), false, true);
+        observe_mounts(&mut last, &mut confirmed, partial.clone(), false, false);
+        assert!(confirmed.is_none());
+        observe_mounts(&mut last, &mut confirmed, partial, true, true);
+        assert_eq!(
+            compare(&mods, confirmed.as_ref().unwrap())["missing"]
+                .as_array()
+                .unwrap()
+                .len(),
+            375
+        );
+    }
 
     #[test]
     fn shutdown_requires_terminal_cleanup_not_playtime_or_a_single_handler() {
