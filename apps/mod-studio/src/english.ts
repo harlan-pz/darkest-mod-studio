@@ -134,7 +134,9 @@ export const english: Readonly<Record<string, string>> = {
   "本地标题重复，请修改其中一个标题":
     "Duplicate local titles. Rename one in project.xml.",
   模组缺失: "Missing mod",
-  清单与文件大小不一致: "File size differs from manifest",
+  "文件大小为 modfiles.txt 中的记录 → 磁盘实际大小。模组更新或修改后清单可能未同步，此提示不影响启动。":
+    "Sizes show the modfiles.txt record → actual size on disk. The manifest may be outdated after a mod update or edit. This warning does not block launch.",
+  清单记录的文件大小不一致: "File size differs from manifest",
   文件清单异常: "Manifest issue",
   "检查 DLC": "Check DLC",
   可能缺少前置模组: "Possible missing dependency",
@@ -204,6 +206,7 @@ export const english: Readonly<Record<string, string>> = {
   存档记录: "Saved loadout",
   无法读取本次启动记录: "Could not read the launch report",
   请先处理启动问题: "Resolve launch issues",
+  启动前检查提示: "Launch warnings",
   确认继续战役: "Continue this campaign?",
   前往大厅确认: "Review in lobby",
   "将备份当前战役，并沿用存档中的模组顺序。":
@@ -669,6 +672,7 @@ export const english: Readonly<Record<string, string>> = {
   "」及其关联，不影响游戏文件。":
     "” and its links? Game files will stay intact.",
   确认启动: "Launch",
+  仍然启动: "Launch anyway",
   备份并删除: "Back up & delete",
   确认恢复: "Restore",
   确定: "OK",

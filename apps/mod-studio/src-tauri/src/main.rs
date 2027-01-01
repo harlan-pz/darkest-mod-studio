@@ -414,11 +414,11 @@ fn operate(req: Request, state: State<Data>) -> Reply {
             {
                 issues.push(json!({"block":false,"kind":"cache","detail":"无法读取 Steam 订阅缓存，请在启动后核对实际挂载。"}));
             }
-            if req.rules.is_some() {
+            if let Some(rules) = &req.rules {
                 if let Err(issue) =
                     campaign::check_opening(&l.game, req.ids.iter().filter_map(|id| items.get(id)))
                 {
-                    issues.push(json!({"block":true,"kind":"template","owner":issue.owner,"detail":issue.detail}));
+                    issues.push(json!({"block":!issue.party_mismatch || rules.skip_road,"kind":"template","owner":issue.owner,"detail":issue.detail}));
                 }
             }
             if let Err(reason) = check_workshop(&l, &items, &req.ids) {

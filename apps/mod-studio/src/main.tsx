@@ -998,10 +998,10 @@ function App({ data }: { data: Scan }) {
         issues.push({ kind: "missing", detail: missing, block: true });
       for (const w of warnings.filter((w) => w.type === "前置"))
         issues.push({
-          kind: "dependency",
-          detail: tr("请先启用前置模组 · ") + w.label,
+          kind: "required",
+          detail: w.label,
           owner: w.need && map.has(w.need) ? w.need : w.ids[0],
-          block: true,
+          block: false,
         });
       // The native check already resolves inferred providers in load order,
       // including DLC and files the library scanner could not read.
@@ -1016,11 +1016,13 @@ function App({ data }: { data: Scan }) {
         unchanged: diff.unchanged,
         title: issues.some((i) => i.block)
           ? tr("请先处理启动问题")
-          : slot.empty
-            ? tr("新建战役并启用预设")
-            : diff.unchanged
-              ? tr("确认继续战役")
-              : tr("应用预设并启动"),
+          : issues.length
+            ? tr("启动前检查提示")
+            : slot.empty
+              ? tr("新建战役并启用预设")
+              : diff.unchanged
+                ? tr("确认继续战役")
+                : tr("应用预设并启动"),
         slot,
         ids: plan.ids,
         value: plan.name,
@@ -2494,7 +2496,11 @@ function App({ data }: { data: Scan }) {
               }
             >
               {modal.type === "launch"
-                ? tr("确认启动")
+                ? tr(
+                    modal.issues?.length && !modal.issues.some((i) => i.block)
+                      ? "仍然启动"
+                      : "确认启动",
+                  )
                 : modal.type === "remove_campaign"
                   ? modal.slot?.recovery
                     ? tr("备份并清空")

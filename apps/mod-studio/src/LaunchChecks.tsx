@@ -41,9 +41,10 @@ const names: Record<string, string> = {
   folder: "目录名可能导致游戏跳过此模组，建议改为",
   duplicate: "本地标题重复，请修改其中一个标题",
   missing: "模组缺失",
-  size: "清单与文件大小不一致",
+  size: "清单记录的文件大小不一致",
   manifest: "文件清单异常",
   dlc: "检查 DLC",
+  required: "缺少指定前置",
   dependency: "未启用的模组中有同名定义，需核对",
   undefined: "未解析的引用",
   unverified: "部分文件无法读取，引用未核实",
@@ -109,6 +110,13 @@ export function Checks({
   };
   return (
     <div className="launchChecks">
+      {issues.some((i) => i.kind === "size") && (
+        <small>
+          {tr(
+            "文件大小为 modfiles.txt 中的记录 → 磁盘实际大小。模组更新或修改后清单可能未同步，此提示不影响启动。",
+          )}
+        </small>
+      )}
       {issues
         .filter((i) => !isHint(i))
         .sort((a, b) => Number(b.block) - Number(a.block))

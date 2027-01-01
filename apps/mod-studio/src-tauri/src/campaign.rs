@@ -179,12 +179,14 @@ pub fn template_name(file: &str) -> Option<String> {
 pub struct TemplateIssue {
     pub owner: Option<String>,
     pub detail: String,
+    pub party_mismatch: bool,
 }
 impl TemplateIssue {
     fn at(item: &catalog::Entry, detail: String) -> Self {
         let name = item.record["title"].as_str().unwrap_or_default();
         Self {
             owner: item.record["id"].as_str().map(str::to_owned),
+            party_mismatch: false,
             detail: if name.is_empty() {
                 detail
             } else {
@@ -262,6 +264,7 @@ fn add_starting_skills(roster: &Value, upgrades: &mut Value) -> Result<(), Strin
 fn starting_files<'a>(
     game: &Path,
     mods: impl IntoIterator<Item = &'a catalog::Entry>,
+    require_party: bool,
 ) -> Result<Opening, TemplateIssue> {
     let mut sources = BTreeMap::new();
     let mut files = BTreeMap::new();
@@ -289,6 +292,7 @@ fn starting_files<'a>(
         let mut base = read_template(upgrades, &game.join("scripts/starting_save").join(upgrades))
             .map_err(|detail| TemplateIssue {
                 owner: None,
+                party_mismatch: false,
                 detail,
             })?;
         add_starting_skills(&files[roster], &mut base)
@@ -300,28 +304,34 @@ fn starting_files<'a>(
             let value = catalog::json_file(&game.join("scripts/starting_save").join(key))
                 .ok_or_else(|| TemplateIssue {
                     owner: None,
+                    party_mismatch: false,
                     detail: format!("无法读取开局模板 {key}"),
                 })?;
             files.insert(key.to_owned(), value);
         }
     }
-    let party = participants(&files[raid], &files[roster]).ok_or_else(|| {
-        let labels = [raid, roster].map(|key| {
-            let title = sources
-                .get(key)
-                .and_then(|e| e.record["title"].as_str())
-                .unwrap_or("Darkest Dungeon");
-            format!("{key} ({title})")
-        });
-        TemplateIssue {
-            owner: sources
-                .get(raid)
-                .or_else(|| sources.get(roster))
-                .and_then(|e| e.record["id"].as_str())
-                .map(str::to_owned),
-            detail: format!("{} · {PARTY_ERROR}", labels.join(" / ")),
-        }
-    })?;
+    let party = if require_party {
+        participants(&files[raid], &files[roster]).ok_or_else(|| {
+            let labels = [raid, roster].map(|key| {
+                let title = sources
+                    .get(key)
+                    .and_then(|e| e.record["title"].as_str())
+                    .unwrap_or("Darkest Dungeon");
+                format!("{key} ({title})")
+            });
+            TemplateIssue {
+                owner: sources
+                    .get(raid)
+                    .or_else(|| sources.get(roster))
+                    .and_then(|e| e.record["id"].as_str())
+                    .map(str::to_owned),
+                party_mismatch: true,
+                detail: format!("{} · {PARTY_ERROR}", labels.join(" / ")),
+            }
+        })?
+    } else {
+        Vec::new()
+    };
     Ok(Opening { files, party })
 }
 
@@ -329,7 +339,7 @@ pub fn check_opening<'a>(
     game: &Path,
     mods: impl IntoIterator<Item = &'a catalog::Entry>,
 ) -> Result<(), TemplateIssue> {
-    starting_files(game, mods).map(|_| ())
+    starting_files(game, mods, true).map(|_| ())
 }
 
 // The game can read its own JSON templates, then serializes them as DSON on save.
@@ -343,7 +353,7 @@ pub fn seed<'a>(
     let Opening {
         files: overrides,
         party,
-    } = starting_files(&l.game, mods).map_err(|issue| issue.detail)?;
+    } = starting_files(&l.game, mods, c.skip_road).map_err(|issue| issue.detail)?;
     let parent = slot.parent().ok_or("存档路径无效")?;
     fs::create_dir_all(parent).map_err(err)?;
     let stage = parent.join(format!(
@@ -1122,6 +1132,24 @@ mod tests {
                 ["background_texture_path"],
             "custom.png"
         );
+        let mut mismatched_roster = roster.clone();
+        mismatched_roster["data"]["heroes"]
+            .as_object_mut()
+            .unwrap()
+            .remove("2");
+        fs::write(&path, mismatched_roster.to_string()).unwrap();
+        let mismatch = check_opening(&game, [&custom]).unwrap_err();
+        assert!(mismatch.party_mismatch);
+        let normal = game.join("profile_3");
+        seed(&loc, &normal, &rules, [&custom]).unwrap();
+        assert_eq!(
+            catalog::json_file(&normal.join("persist.roster.json")).unwrap(),
+            mismatched_roster
+        );
+        rules.skip_road = true;
+        let skipped = game.join("profile_4");
+        assert!(seed(&loc, &skipped, &rules, [&custom]).is_err());
+        assert!(!skipped.exists());
         custom
             .files
             .push("scripts/starting_save/persist.unknown.json".into());
