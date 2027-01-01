@@ -28,8 +28,8 @@ pub fn prepare<'a>(
     let workshop = ids
         .iter()
         .filter_map(|id| id.strip_prefix("s:"))
-        .map(|s| s.parse::<u64>().map_err(err))
-        .collect::<Result<Vec<_>, _>>()?;
+        .filter_map(|s| s.parse::<u64>().ok())
+        .collect::<Vec<_>>();
     if rules.is_none() && workshop.is_empty() {
         return Ok(());
     }
@@ -223,42 +223,39 @@ fn register(account: u32, index: usize, source: &Path) -> Result<(), String> {
             }
             if !expected.is_empty() {
                 let api = ugc();
-                if api.is_null() {
-                    return Err("Steam 创意工坊暂不可用".into());
-                }
-                let start = Instant::now();
-                let mut stable = 0;
-                loop {
-                    callbacks();
-                    let pending = expected.iter().find(|&&id| {
-                        let mut path = [0i8; 2048];
-                        let mut size = 0;
-                        let mut stamp = 0;
-                        !installed(state(api, id))
-                            || !info(
-                                api,
-                                id,
-                                &mut size,
-                                path.as_mut_ptr(),
-                                path.len() as u32,
-                                &mut stamp,
-                            )
-                    });
-                    if pending.is_none() {
-                        stable += 1
-                    } else {
-                        stable = 0
+                if !api.is_null() {
+                    let start = Instant::now();
+                    let mut stable = 0;
+                    loop {
+                        callbacks();
+                        let pending = expected.iter().find(|&&id| {
+                            let mut path = [0i8; 2048];
+                            let mut size = 0;
+                            let mut stamp = 0;
+                            !installed(state(api, id))
+                                || !info(
+                                    api,
+                                    id,
+                                    &mut size,
+                                    path.as_mut_ptr(),
+                                    path.len() as u32,
+                                    &mut stamp,
+                                )
+                        });
+                        if pending.is_none() {
+                            stable += 1
+                        } else {
+                            stable = 0
+                        }
+                        if stable >= 6 {
+                            break;
+                        }
+                        if start.elapsed() > Duration::from_secs(12) {
+                            // After the bounded wait, let the game attempt the selected loadout.
+                            break;
+                        }
+                        std::thread::sleep(Duration::from_millis(250));
                     }
-                    if stable >= 6 {
-                        break;
-                    }
-                    if start.elapsed() > Duration::from_secs(12) {
-                        return Err(format!(
-                            "Steam 工坊项目尚未就绪，请核对订阅和下载后重新扫描 · {}",
-                            pending.unwrap_or(&expected[0])
-                        ));
-                    }
-                    std::thread::sleep(Duration::from_millis(250));
                 }
             }
             if !seed {

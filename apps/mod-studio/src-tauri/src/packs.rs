@@ -880,7 +880,7 @@ mod tests {
             .map(|id| batch.info["aliases"][id].as_str().unwrap().to_owned())
             .collect();
         assert_eq!(ids.len(), items.len());
-        let opts = build_options(&items, &ids).unwrap();
+        let opts = build_options(&items, &ids);
         println!("OPTIONS={opts}");
         assert!(!loc.game.join("mods").exists());
     }
@@ -1489,7 +1489,13 @@ mod tests {
         );
         let items = catalog::scan(&dst).0;
         assert!(checks::identity(&items, &ids).is_empty());
-        assert!(build_options(&items, &ids).is_ok());
+        assert_eq!(
+            build_options(&items, &ids)["mods"]
+                .as_array()
+                .unwrap()
+                .len(),
+            ids.len()
+        );
         let again = prepare(&dst, &[file]).unwrap();
         assert!(again.info["rows"]
             .as_array()

@@ -903,14 +903,7 @@ function App({ data }: { data: Scan }) {
       type === "restore" ||
       type === "remove_campaign"
     ) {
-      if (
-        type === "launch" &&
-        (!home ||
-          busy ||
-          slot?.token !== modal.slot?.token ||
-          modal.issues?.some((i) => i.block))
-      )
-        return;
+      if (type === "launch" && (!home || busy)) return;
       run(type, modal.slot!, modal.key, modal.ids, modal.rules);
       return;
     }
@@ -957,8 +950,6 @@ function App({ data }: { data: Scan }) {
   const askStart = async (plan: Profile) => {
     if (!home || busy || slot?.recovery) return;
     if (!slot || slot.error) return notify(tr("请先选择有效的战役槽位"));
-    if (draft && !draft.estate.trim())
-      return notify(tr("请在开局设置填写庄园名称"));
     const diff = compareMods(slot, plan, map);
     const warnings = conflicts(d, plan, s.dependencies);
     const entry: Entry = {
@@ -988,7 +979,9 @@ function App({ data }: { data: Scan }) {
           ids: plan.ids,
           rules,
         },
-      });
+      }).catch((error): Issue[] => [
+        { kind: "launch", detail: String(error), block: true },
+      ]);
       for (const detail of changedMods(plan, map, baseline))
         issues.push({ kind: "updated", detail, block: false });
       for (const missing of [
@@ -1006,23 +999,24 @@ function App({ data }: { data: Scan }) {
       // The native check already resolves inferred providers in load order,
       // including DLC and files the library scanner could not read.
       entry.issues = issues;
-      entry.blocked = issues.some((i) => i.block);
-      if (entry.blocked) journal.record(entry);
+      const nativeOpening = issues.some((i) => i.kind === "template_fallback");
+      if (nativeOpening) {
+        entry.dlc = undefined;
+        entry.estate = tr("新建战役");
+      }
       M({
         type: "launch",
         entry,
         issues,
-        rules,
+        rules: nativeOpening ? undefined : rules,
         unchanged: diff.unchanged,
-        title: issues.some((i) => i.block)
-          ? tr("请先处理启动问题")
-          : issues.length
-            ? tr("启动前检查提示")
-            : slot.empty
-              ? tr("新建战役并启用预设")
-              : diff.unchanged
-                ? tr("确认继续战役")
-                : tr("应用预设并启动"),
+        title: issues.length
+          ? tr("启动前检查提示")
+          : slot.empty
+            ? tr("新建战役并启用预设")
+            : diff.unchanged
+              ? tr("确认继续战役")
+              : tr("应用预设并启动"),
         slot,
         ids: plan.ids,
         value: plan.name,
@@ -2370,6 +2364,20 @@ function App({ data }: { data: Scan }) {
                   )}
                 </div>
               )}
+              {modal.issues?.some((i) => i.kind === "template_fallback") && (
+                <p className="warning">
+                  {tr(
+                    "自定义开局无法生成。继续启动将由游戏自行创建战役，仍使用所选模组方案。自定义庄园名、难度、DLC、游戏规则和跳过老路设置需在游戏内确认。",
+                  )}
+                </p>
+              )}
+              {modal.issues?.some((i) => i.kind === "missing") && (
+                <p className="warning">
+                  {tr(
+                    "继续启动时，无法匹配的本地模组将从本次加载清单中省略，游戏也可能跳过未安装的工坊模组。",
+                  )}
+                </p>
+              )}
               {once && !modal.slot.empty && (
                 <div className="scopeBox">
                   <label>
@@ -2488,19 +2496,14 @@ function App({ data }: { data: Scan }) {
               }
               onClick={submit}
               disabled={
-                (modal.type === "launch" &&
-                  (!home || busy || modal.issues?.some((i) => i.block))) ||
+                (modal.type === "launch" && (!home || busy)) ||
                 (modal.type === "move" && !validPosition) ||
                 (modal.type === "group" &&
                   (!modal.value?.trim() || duplicateGroup))
               }
             >
               {modal.type === "launch"
-                ? tr(
-                    modal.issues?.length && !modal.issues.some((i) => i.block)
-                      ? "仍然启动"
-                      : "确认启动",
-                  )
+                ? tr(modal.issues?.length ? "仍然启动" : "确认启动")
                 : modal.type === "remove_campaign"
                   ? modal.slot?.recovery
                     ? tr("备份并清空")

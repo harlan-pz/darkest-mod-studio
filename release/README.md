@@ -2,7 +2,7 @@
 
 [Code signing policy](../SIGNING.md) · [Workflow](../.github/workflows/windows.yml) · [SignPath GitHub integration](https://docs.signpath.io/trusted-build-systems/github)
 
-Versions 0.1.6, 0.1.7, 0.1.8, 0.1.9, 0.1.10, 0.1.11, 0.1.12 and 0.1.13 are manually packaged, unsigned Windows releases with a standalone executable, installer and checksums. The maintainer distributed v0.1.1 manually as an **unsigned** installer from the [Windows build](https://github.com/harlan-pz/darkest-mod-studio/actions/runs/52513110232). The automated signing and publication process below remains gated on enrollment.
+Versions 0.1.6, 0.1.7, 0.1.8, 0.1.9, 0.1.10, 0.1.11, 0.1.12, 0.1.13 and 0.1.14 are manually packaged, unsigned Windows releases with a standalone executable, installer and checksums. The maintainer distributed v0.1.1 manually as an **unsigned** installer from the [Windows build](https://github.com/harlan-pz/darkest-mod-studio/actions/runs/52513110232). The automated signing and publication process below remains gated on enrollment.
 
 ## Notes for every release
 

@@ -202,22 +202,20 @@ fn idle() -> Result<(), String> {
     }
     Ok(())
 }
-fn build_options(items: &Catalog, ids: &[String]) -> Reply {
-    let mut used = BTreeSet::new();
+fn build_options(items: &Catalog, ids: &[String]) -> Value {
     let mut mods = vec![];
     for id in ids {
-        let e = items
-            .get(id)
-            .ok_or_else(|| format!("缺少模组 {id}，请重新扫描"))?;
-        if !used.insert(e.launch.to_string()) {
-            return Err("存在重复的模组名称或工坊 ID".into());
+        if let Some(entry) = items.get(id) {
+            mods.push(entry.launch.clone());
+        } else if let Some(name) = id
+            .strip_prefix("s:")
+            .filter(|name| name.parse::<u64>().is_ok())
+        {
+            mods.push(json!({"source":"Steam","name":name}));
         }
-        if !e.root.join("project.xml").is_file() {
-            return Err("模组已被移除，请重新扫描".into());
-        }
-        mods.push(&e.launch);
+        // An unresolved local ID has no reliable title to put in the game's list.
     }
-    Ok(json!({"version":1,"mods":mods}))
+    json!({"version":1,"mods":mods})
 }
 fn check_workshop(l: &Locations, items: &Catalog, ids: &[String]) -> Result<(), String> {
     let Some(active) = environment::active_subscriptions(l) else {
@@ -267,6 +265,37 @@ fn check_sunward_dlc(saved: &Value, rules: Option<&campaign::Rules>) -> Result<(
     Ok(())
 }
 
+fn opening_issues(
+    l: &Locations,
+    items: &Catalog,
+    ids: &[String],
+    rules: &campaign::Rules,
+) -> Vec<Value> {
+    let mut issues = Vec::new();
+    if let Err(issue) = campaign::check_opening(&l.game, ids.iter().filter_map(|id| items.get(id)))
+    {
+        let fallback = !issue.party_mismatch || rules.skip_road;
+        issues.push(json!({"block":false,"kind":if fallback {"template_fallback"} else {"template"},"owner":issue.owner,"detail":issue.detail}));
+        if fallback {
+            return issues;
+        }
+    }
+    // Exercise custom template conversion in a disposable directory before offering launch.
+    // A failed conversion can use the game's native opening, with no seeded slot to undo.
+    let prepared = tempfile::tempdir().map_err(err).and_then(|dir| {
+        campaign::seed(
+            l,
+            &dir.path().join("opening"),
+            rules,
+            ids.iter().filter_map(|id| items.get(id)),
+        )
+    });
+    if let Err(detail) = prepared {
+        issues.push(json!({"block":false,"kind":"template_fallback","detail":detail}));
+    }
+    issues
+}
+
 fn start(
     state: &Data,
     l: &Locations,
@@ -279,29 +308,15 @@ fn start(
     if rules.is_some() && token != "empty" {
         return Err("自定义开局只适用于空槽".into());
     }
-    let options = build_options(items, ids)?;
+    let options = build_options(items, ids);
     let slot = saves::slot(l, i)?;
     let saved = saves::verify(&slot, token)?;
     if saved["recovery"].is_string() {
         return Err("未完成的开局只能备份、清空或恢复".into());
     }
-    if checks::identity(items, ids)
-        .iter()
-        .any(|issue| issue["block"] == true)
-    {
-        return Err("请先处理嵌套目录或同名模组".into());
-    }
     let exe = l.game.join("_windows/win64/Darkest.exe");
     if !exe.is_file() {
         return Err("找不到游戏程序".into());
-    }
-    engine::check_dependencies(&l.game, items, ids)?;
-    check_workshop(l, items, ids)?;
-    if ids
-        .iter()
-        .any(|id| items[id].record["published"] == "1689234891")
-    {
-        check_sunward_dlc(&saved, rules)?;
     }
     let mut cmd = Command::new(exe);
     if token != "empty" {
@@ -333,7 +348,7 @@ fn start(
             cmd.arg("-skiptutorial");
         }
     }
-    steam_opening::prepare(l, i, rules, ids, ids.iter().map(|id| &items[id]))?;
+    steam_opening::prepare(l, i, rules, ids, ids.iter().filter_map(|id| items.get(id)))?;
     if rules.is_none() {
         saves::verify(&slot, token)?;
     }
@@ -404,10 +419,18 @@ fn operate(req: Request, state: State<Data>) -> Reply {
         if req.action == "preflight" {
             let items = state.items.lock().map_err(err)?;
             let mut issues = checks::inspect(&l, &items, &req.ids, &saved, req.rules.as_ref());
-            if let Err(reason) = build_options(&items, &req.ids).and_then(|_| {
-                engine::check_dependencies(&l.game, &items, &req.ids).map(|_| Value::Null)
-            }) {
-                issues.push(json!({"block":true,"kind":"launch","detail":reason}));
+            for id in &req.ids {
+                if items
+                    .get(id)
+                    .is_some_and(|item| !item.root.join("project.xml").is_file())
+                {
+                    issues.push(
+                        json!({"block":true,"kind":"missing","owner":id,"detail":"project.xml"}),
+                    );
+                }
+            }
+            if let Err(reason) = engine::check_dependencies(&l.game, &items, &req.ids) {
+                issues.push(json!({"block":false,"kind":"engine","detail":reason}));
             }
             if req.ids.iter().any(|id| id.starts_with("s:"))
                 && environment::active_subscriptions(&l).is_none()
@@ -415,11 +438,7 @@ fn operate(req: Request, state: State<Data>) -> Reply {
                 issues.push(json!({"block":false,"kind":"cache","detail":"无法读取 Steam 订阅缓存，请在启动后核对实际挂载。"}));
             }
             if let Some(rules) = &req.rules {
-                if let Err(issue) =
-                    campaign::check_opening(&l.game, req.ids.iter().filter_map(|id| items.get(id)))
-                {
-                    issues.push(json!({"block":!issue.party_mismatch || rules.skip_road,"kind":"template","owner":issue.owner,"detail":issue.detail}));
-                }
+                issues.extend(opening_issues(&l, &items, &req.ids, rules));
             }
             if let Err(reason) = check_workshop(&l, &items, &req.ids) {
                 issues.push(json!({"block":true,"kind":"steam","detail":reason}));
@@ -640,10 +659,16 @@ mod tests {
             );
         }
         let ids = vec!["s:7".into(), "l:test".into()];
-        let v = build_options(&items, &ids).unwrap();
+        let v = build_options(&items, &ids);
         assert_eq!(v["mods"][0]["name"], "7");
         assert_eq!(v["mods"][1]["name"], "甲");
-        assert!(build_options(&items, &["s:7".into(), "s:7".into()]).is_err());
+        let repeated = build_options(&items, &["s:7".into(), "s:7".into()]);
+        assert_eq!(repeated["mods"], json!([v["mods"][0], v["mods"][0]]));
+        let missing = build_options(&items, &["s:99".into(), "l:gone".into(), "s:7".into()]);
+        assert_eq!(
+            missing["mods"],
+            json!([{"source":"Steam","name":"99"}, v["mods"][0]])
+        );
         fs::remove_dir_all(dir).unwrap();
     }
     #[test]

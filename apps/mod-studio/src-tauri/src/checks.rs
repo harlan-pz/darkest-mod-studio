@@ -498,7 +498,7 @@ mod tests {
         let item = &items[&id];
         assert_eq!(item.record["title"], "Title & More");
         assert_eq!(
-            build_options(&items, std::slice::from_ref(&id)).unwrap()["mods"][0]["name"],
+            build_options(&items, std::slice::from_ref(&id))["mods"][0]["name"],
             " Title & More "
         );
         let hint = identity(&items, &[id]);
@@ -619,7 +619,7 @@ mod tests {
             .filter(|name| *name != "arena_mp")
             .collect();
         let issues = inspect(&loc, &items, &selected, &json!({"rules":{"dlc":dlc}}), None);
-        let options = build_options(&items, &selected).unwrap();
+        let options = build_options(&items, &selected);
         println!("CHECKS={}", json!(issues));
         println!("OPTIONS={options}");
         assert!(!issues.iter().any(|i| i["block"] == true));

@@ -145,6 +145,11 @@ export const english: Readonly<Record<string, string>> = {
   "Steam 订阅": "Steam subscriptions",
   订阅状态未知: "Subscription status unknown",
   开局模板: "Starting template",
+  由游戏创建战役: "Game-created campaign",
+  "继续启动时，无法匹配的本地模组将从本次加载清单中省略，游戏也可能跳过未安装的工坊模组。":
+    "Continuing omits unmatched local mods from this launch's loadout. The game may also skip uninstalled Workshop mods.",
+  "自定义开局无法生成。继续启动将由游戏自行创建战役，仍使用所选模组方案。自定义庄园名、难度、DLC、游戏规则和跳过老路设置需在游戏内确认。":
+    "The custom opening could not be generated. Continuing lets the game create the campaign with the selected mod preset. Review the estate name, difficulty, DLC, game rules and Old Road settings in the game.",
   启动检查未发现异常: "No launch issues detected",
   "移至 mods 顶层": "Move to top level of mods",
   该目录名已被其他方案使用: "Another preset already uses this folder name.",

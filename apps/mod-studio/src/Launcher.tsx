@@ -942,7 +942,7 @@ function Campaign({
                     </span>
                     <button
                       className="primary launch push"
-                      disabled={busy || (!!x.empty && !working.estate.trim())}
+                      disabled={busy}
                       onClick={() => start(plan)}
                     >
                       <Play fill="currentColor" />

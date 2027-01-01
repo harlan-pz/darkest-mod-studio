@@ -217,7 +217,10 @@ pub(super) fn check_dependencies(
     items: &Catalog,
     ids: &[String],
 ) -> Result<(), String> {
-    if ids.iter().any(|id| items[id].record["requiresDme"] == true)
+    if ids
+        .iter()
+        .filter_map(|id| items.get(id))
+        .any(|item| item.record["requiresDme"] == true)
         && (!bundled()
             || !owned(game).is_ok_and(|hash| hash == sha(DLL) || previous_version(&hash).is_some())
             || !compatible(game))

@@ -10,6 +10,7 @@ export type Issue = {
   detail: string;
   source?: string;
   count?: number;
+  // Historical field name: red diagnostic severity only. Launch is a user decision.
   block: boolean;
 };
 type Comparison = {
@@ -44,6 +45,7 @@ const names: Record<string, string> = {
   size: "清单记录的文件大小不一致",
   manifest: "文件清单异常",
   dlc: "检查 DLC",
+  engine: "引擎扩展",
   required: "缺少指定前置",
   dependency: "未启用的模组中有同名定义，需核对",
   undefined: "未解析的引用",
@@ -53,6 +55,7 @@ const names: Record<string, string> = {
   steam: "Steam 订阅",
   cache: "订阅状态未知",
   template: "开局模板",
+  template_fallback: "由游戏创建战役",
 };
 export function Checks({
   issues,

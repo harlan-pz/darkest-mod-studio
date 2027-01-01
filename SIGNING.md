@@ -1,6 +1,6 @@
 # Code signing policy
 
-Darkest Mod Studio v0.1.0, v0.1.1, v0.1.6, v0.1.7, v0.1.8, v0.1.9, v0.1.10, v0.1.11, v0.1.12 and v0.1.13 are unsigned. We are seeking admission to the free signing program. This policy describes the release process once approved. A GitHub tag or a checksum alone does not certify a Windows publisher.
+Darkest Mod Studio v0.1.0, v0.1.1, v0.1.6, v0.1.7, v0.1.8, v0.1.9, v0.1.10, v0.1.11, v0.1.12, v0.1.13 and v0.1.14 are unsigned. We are seeking admission to the free signing program. This policy describes the release process once approved. A GitHub tag or a checksum alone does not certify a Windows publisher.
 
 **Attribution for future approved builds**
 Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).

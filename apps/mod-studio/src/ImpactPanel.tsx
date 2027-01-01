@@ -148,7 +148,7 @@ export function ImpactPanel(props: Props) {
   const active = result.find((g) => g.key === selected) || result[0];
   const severity = (kind: Kind) =>
     kind === "required"
-      ? t("阻止启动", "Blocked")
+      ? t("严重问题", "Serious issue")
       : kind === "same" || kind === "appearance"
         ? t("正常覆盖", "Override")
         : t("请注意", "Review");

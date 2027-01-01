@@ -136,15 +136,9 @@ impl Rules {
 const TEMPLATE_ERROR: &str = "开局模板不兼容，请在「开局设置」核对提供此文件的模组版本与优先级。";
 
 fn read_template(file: &str, path: &Path) -> Result<Value, String> {
-    let bad = || format!("{} · {TEMPLATE_ERROR}", path.display());
+    let bad = || format!("{file} · {TEMPLATE_ERROR}");
     saves::plain(path).map_err(|_| bad())?;
-    if fs::metadata(path).map_err(|_| bad())?.len() > 16_000_000 {
-        return Err(bad());
-    }
-    let bytes = fs::read(path).map_err(|_| bad())?;
-    let template: Value =
-        serde_json::from_slice(bytes.strip_prefix(&[239, 187, 191]).unwrap_or(&bytes))
-            .map_err(|_| bad())?;
+    let template = catalog::resource_json(path).ok_or_else(bad)?;
     let data = &template["data"];
     let valid = match file {
         "persist.game.json" => {
@@ -953,6 +947,40 @@ mod tests {
         );
     }
     #[test]
+    fn opening_reads_legacy_chinese_roster() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("persist.roster.json");
+        let roster = json!({"version":513,"data":{"heroes":{"1":{"actor":{"name":"雷纳德"}}}}});
+        let text = roster.to_string();
+        let (bytes, _, errors) = encoding_rs::GBK.encode(&text);
+        assert!(!errors);
+        assert!(serde_json::from_slice::<Value>(&bytes).is_err());
+        fs::write(&path, bytes).unwrap();
+        assert_eq!(read_template("persist.roster.json", &path).unwrap(), roster);
+        fs::write(&path, b"invalid JSON").unwrap();
+        let error = read_template("persist.roster.json", &path).unwrap_err();
+        assert!(error.starts_with("persist.roster.json"));
+        assert!(error.contains(TEMPLATE_ERROR));
+    }
+    #[test]
+    #[ignore = "requires the installed Face Calamity Workshop mod"]
+    fn local_legacy_chinese_opening() {
+        let loc = catalog::locations().unwrap();
+        let (items, _) = catalog::scan(&loc);
+        let item = &items["s:3024418766"];
+        let dir = tempfile::tempdir().unwrap();
+        let expected = read_template(
+            "persist.roster.json",
+            &item.root.join("scripts/starting_save/persist.roster.json"),
+        )
+        .unwrap();
+        check_opening(&loc.game, [item]).unwrap();
+        let slot = dir.path().join("road");
+        seed(&loc, &slot, &sample(), [item]).unwrap();
+        let actual = catalog::json_file(&slot.join("persist.roster.json")).unwrap();
+        assert_eq!(actual, expected);
+    }
+    #[test]
     #[ignore = "uses downloaded Steam Workshop Full Roster Start 1.2"]
     fn full_roster_bloodmoon() {
         let loc = catalog::locations().unwrap();
@@ -1140,6 +1168,11 @@ mod tests {
         fs::write(&path, mismatched_roster.to_string()).unwrap();
         let mismatch = check_opening(&game, [&custom]).unwrap_err();
         assert!(mismatch.party_mismatch);
+        let ids = vec!["l:custom".to_owned()];
+        let items = std::collections::BTreeMap::from([(ids[0].clone(), custom.clone())]);
+        let warnings = crate::opening_issues(&loc, &items, &ids, &rules);
+        assert_eq!(warnings[0]["kind"], "template");
+        assert!(warnings.iter().all(|issue| issue["block"] == false));
         let normal = game.join("profile_3");
         seed(&loc, &normal, &rules, [&custom]).unwrap();
         assert_eq!(
@@ -1150,6 +1183,9 @@ mod tests {
         let skipped = game.join("profile_4");
         assert!(seed(&loc, &skipped, &rules, [&custom]).is_err());
         assert!(!skipped.exists());
+        let warnings = crate::opening_issues(&loc, &items, &ids, &rules);
+        assert_eq!(warnings[0]["kind"], "template_fallback");
+        assert_eq!(warnings[0]["block"], false);
         custom
             .files
             .push("scripts/starting_save/persist.unknown.json".into());
@@ -1157,6 +1193,10 @@ mod tests {
             .unwrap_err()
             .detail
             .contains("开局模板不兼容"));
+        let items = std::collections::BTreeMap::from([(ids[0].clone(), custom)]);
+        let issues = crate::opening_issues(&loc, &items, &ids, &rules);
+        assert_eq!(issues[0]["kind"], "template_fallback");
+        assert_eq!(issues[0]["block"], false);
         fs::remove_dir_all(game).unwrap();
     }
 

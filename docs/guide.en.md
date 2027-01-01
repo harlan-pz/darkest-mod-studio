@@ -1,6 +1,6 @@
 # Darkest Mod Studio · Illustrated user guide
 
-[Project home](../README.en.md) · [简体中文手册](guide.zh-CN.md) · [Download v0.1.13](https://github.com/harlan-pz/darkest-mod-studio/releases/tag/v0.1.13)
+[Project home](../README.en.md) · [简体中文手册](guide.zh-CN.md) · [Download v0.1.14](https://github.com/harlan-pz/darkest-mod-studio/releases/tag/v0.1.14)
 
 For the Steam edition of **Darkest Dungeon I** on Windows x64. Screenshots show the v0.1.6 and v0.1.7 interfaces with fictional campaigns, sample mods, illustrative values and icons. Click an image to enlarge it. Install the game, DLC and mods separately.
 
@@ -30,14 +30,14 @@ For the Steam edition of **Darkest Dungeon I** on Windows x64. Screenshots show 
 [Contents](#contents) · [简体中文](guide.zh-CN.md#setup)
 
 1. Install Darkest Dungeon I. Sign in to the Steam account you play on and let game and Workshop downloads finish. Run the game once through Steam, exit normally and wait for Steam Cloud.
-2. Expand **Assets** on the [release page](https://github.com/harlan-pz/darkest-mod-studio/releases/tag/v0.1.13). The file ending in `-x64-setup.exe` offers English and Simplified Chinese. The installer needs internet access if it has to install WebView2. For the standalone app, download `Darkest-Mod-Studio-0.1.13.exe`. Both use the same local settings.
-3. This build is **unsigned**. In the download folder, open PowerShell and run `Get-FileHash .\Darkest-Mod-Studio-0.1.13.exe -Algorithm SHA256`. Substitute the installer filename if needed. Compare the value with the corresponding line in the release’s `SHA256SUMS.txt`. A match checks file integrity only.
+2. Expand **Assets** on the [release page](https://github.com/harlan-pz/darkest-mod-studio/releases/tag/v0.1.14). The file ending in `-x64-setup.exe` offers English and Simplified Chinese. The installer needs internet access if it has to install WebView2. For the standalone app, download `Darkest-Mod-Studio-0.1.14.exe`. Both use the same local settings.
+3. This build is **unsigned**. In the download folder, open PowerShell and run `Get-FileHash .\Darkest-Mod-Studio-0.1.14.exe -Algorithm SHA256`. Substitute the installer filename if needed. Compare the value with the corresponding line in the release’s `SHA256SUMS.txt`. A match checks file integrity only.
 4. Studio scans Steam libraries automatically. If detection fails, click **Choose game folder** and select the Steam library containing the game, its `steamapps` folder or `DarkestDungeon`. Cancelling or choosing an invalid folder preserves your previous setting. Click **English** at the top right to switch from Chinese. This preference is independent of the game and installer. Preset names, aliases and original mod text stay as written.
 5. Check **Settings → Game setup** for Steam, account, game, Workshop and campaign status. Open or change the folder here, or pick **Use auto-detection** after a manual override. Click **Rescan** after switching accounts, installing content or updating mods. Check cloud sync in Steam itself.
 
 ![Game setup, library paths, launcher data and scan log in the lower half of Settings](screenshots/environment-en.png)
 
-Close older versions before upgrading. The first scan backs up existing settings to `%LOCALAPPDATA%\DarkestModStudio\upgrades\before-0.1.13`. To roll back, close all versions, copy your current settings somewhere safe, then copy the backed-up `studio.json` into the [data folder](#settings). Restore campaign progress separately from a [full slot backup](#backups).
+Close older versions before upgrading. The first scan backs up existing settings to `%LOCALAPPDATA%\DarkestModStudio\upgrades\before-0.1.14`. To roll back, close all versions, copy your current settings somewhere safe, then copy the backed-up `studio.json` into the [data folder](#settings). Restore campaign progress separately from a [full slot backup](#backups).
 
 <a id="campaigns"></a>
 
@@ -79,7 +79,7 @@ Changing slots or leaving Campaigns clears the temporary selection. Check links 
 
 Choose **Campaigns → New campaign** and pick an empty Steam slot. A history icon means the slot still has backups. To recover an old campaign, go to [Backups](#backups) before starting a new one. Selecting a slot and changing settings only prepare a draft.
 
-An empty slot with **0 mods** keeps your selected DLC and ignores leftover names in the preset for this launch. Enabled mods that are missing, including pending Workshop downloads, still require attention.
+An empty slot with **0 mods** keeps your selected DLC and ignores leftover names in the preset for this launch. Enabled mods that are missing, including pending Workshop downloads, are reported, and you can still launch.
 
 ![Available empty Steam slots, with slot 05 used in this example](screenshots/slots-en.png)
 
@@ -102,7 +102,7 @@ Open **Mods & DLC** to change the preset. New campaigns select all installed DLC
 
 ![Starting preset, nine selected DLC and enabled mods](screenshots/dlc-en.png)
 
-Set the [rules](#rules), then click **Start campaign**. Confirm the slot, preset, difficulty, mod count, DLC count and Old Road choice. Resolve blocking issues before clicking **Launch**. Custom starts write into an empty slot through Steam storage. If writing fails, rescan and check whether the slot needs recovery.
+Set the [rules](#rules), then click **Start campaign**. Confirm the slot, preset, difficulty, mod count, DLC count and Old Road choice. Review the checks and click **Launch** or **Launch anyway**, including when red errors appear. Custom starts write into an empty slot through Steam storage. If writing fails, rescan and check whether the slot needs recovery.
 
 ![Final review of Steam slot 05 and nine enabled mods](screenshots/confirm-en.png)
 
@@ -442,13 +442,13 @@ Open **Tools → Launch diagnostics** and select the relevant estate and timesta
 
 ### Reading static checks
 
-Expand **Static checks · launch allowed** to review unresolved references, differences in case or spacing and unverified entries. If a file could not be read, check that file first. Manually required dependencies still apply. Avoid enabling both a customized local mod and its Workshop copy based on a hint alone. Two local mods can share a Workshop ID even when their contents differ.
+Expand **Static checks · launch allowed** to review unresolved references, differences in case or spacing and unverified entries. If a file could not be read, check that file first. Missing manually required dependencies are reported as warnings. Avoid enabling both a customized local mod and its Workshop copy based on a hint alone. Two local mods can share a Workshop ID even when their contents differ.
 
 ### After an unexpected exit
 
 Diagnostics and exported reports include runtime and exit codes. A complete log with a startup marker, under 60 seconds of runtime and no sign of entering town or a dungeon can indicate a startup crash. If you reached town or a dungeon, record what you did just before the exit. If the game had begun shutdown, check your progress the next time you load the save. Studio shows a general message when the evidence is inconclusive. Keep `app.log` before relaunching. An exit code alone cannot identify the phase or cause.
 
-Pre-launch checks also cover manifests, dependencies, starting templates and directories. When a comparable record exists for the account, slot and estate, Studio can flag changes to versions, paths, file sizes and modification times. Manual changes can trigger these warnings. Studio leaves updates to you. Manifest size warnings compare the byte count in `modfiles.txt` with the actual size on disk. Choose **Launch anyway** when there are only warnings. A party mismatch is advisory for a normal Old Road start, while skipping the Old Road still requires a valid party for reward calculation.
+Pre-launch checks also cover manifests, dependencies, starting templates and directories. When a comparable record exists for the account, slot and estate, Studio can flag changes to versions, paths, file sizes and modification times. Manual changes can trigger these warnings. Studio leaves updates to you. Manifest size warnings compare the byte count in `modfiles.txt` with the actual size on disk. Choose **Launch anyway** for any preflight result. Unmatched local mods are omitted and known Workshop IDs are submitted to the game. A custom opening that cannot be generated can fall back to the game creating the campaign. Starting templates support UTF-8, BOM-marked Unicode and GBK.
 
 Use **Copy report** or **Export diagnostics** to save a text report. The exported file omits estate and preset names and masks common absolute Windows paths. Mod names, versions, logs and other private details may remain. **Review copied or exported material before sharing.**
 
@@ -489,7 +489,7 @@ Local mod installation backups and the original SDL2.dll backup are in the game 
 | Missing campaign or account | Sign in to the right Steam account, run the game once, exit, wait for sync and check again. Separate non-Steam saves are outside this list. |
 | Workshop folder exists but content is missing, blue text appears or a font disappears | Check subscription, enabled state, downloads, dependencies and font patch priority. Use [diagnostics](#diagnostics) to identify skips. Files on disk alone cannot prove a successful mount. |
 | Sunward Isles fails to load | Check the main mod and patches. Enable **Color of Madness** under Mods & DLC. For existing saves, back up and save the DLC change first. Rescan and check mounts. |
-| Strong Start is blocked | Compare roster and quest providers in [Starting templates](#start), especially if different mods override the two files. Templates cannot reinitialize an existing save. |
+| Strong Start reports a template error | Compare roster and quest providers in [Starting templates](#start), especially if different mods override the two files. Templates cannot reinitialize an existing save. |
 | Nested local mod or duplicate title | When offered a move to the top level of `mods`, verify the actual folder first. This moves files and stops on a name collision. Resolve duplicate local titles before rescanning. |
 | Unresolved skills, quirks, effects or manifest size differences | Check versions, manual edits, requirements and DLC. Test in a duplicate preset and an empty slot before disabling content in an existing campaign. |
 | Save changed or editing unavailable | Exit, wait for sync and rescan. Confirm the party is in town, the format is readable and no pending rules or DLC edits remain. |
