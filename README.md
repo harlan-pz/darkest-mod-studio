@@ -2,11 +2,11 @@
 
 [MIT](LICENSE) · [Code signing policy](SIGNING.md) · [Privacy](SIGNING.md#privacy-policy) · [Windows builds](https://github.com/harlan-pz/darkest-mod-studio/actions/workflows/windows.yml)
 
-简体中文 · [English](README.en.md)　|　[下载 v0.1.16 · Windows x64](https://github.com/harlan-pz/darkest-mod-studio/releases/tag/v0.1.16) · [发布记录](https://github.com/harlan-pz/darkest-mod-studio/releases)
+简体中文 · [English](README.en.md)　|　[下载 v0.1.17 · Windows x64](https://github.com/harlan-pz/darkest-mod-studio/releases/tag/v0.1.17) · [发布记录](https://github.com/harlan-pz/darkest-mod-studio/releases)
 
 为《暗黑地牢 1》Steam 版制作的非官方桌面启动器。把常用的几十个模组排好顺序，保存成一套方案。下次开局只需选中方案和空槽，已有战役也可以各用一套模组。
 
-**[完整中文图文手册](docs/guide.zh-CN.md)** · [English user guide](docs/guide.en.md)　|　v0.1.16 · 20 节 · 每种语言 35 张截图
+**[完整中文图文手册](docs/guide.zh-CN.md)** · [English user guide](docs/guide.en.md)　|　v0.1.17 · 20 节 · 每种语言 35 张截图
 
 [新建战役与 Strong Start](docs/guide.zh-CN.md#start) · [切换战役方案](docs/guide.zh-CN.md#campaigns) · [智能排序](docs/guide.zh-CN.md#sort) · [导出整合包](docs/guide.zh-CN.md#export) · [安装与导入](docs/guide.zh-CN.md#import) · [存档修改](docs/guide.zh-CN.md#editor) · [备份恢复](docs/guide.zh-CN.md#backups) · [启动诊断](docs/guide.zh-CN.md#diagnostics)
 
@@ -16,17 +16,19 @@
 
 ## 下载与更新
 
-在 [v0.1.16 发布页](https://github.com/harlan-pz/darkest-mod-studio/releases/tag/v0.1.16) 的 **Assets** 下下载 [Darkest-Mod-Studio-0.1.16-x64-setup.exe](https://github.com/harlan-pz/darkest-mod-studio/releases/download/v0.1.16/Darkest-Mod-Studio-0.1.16-x64-setup.exe)。本版**未签名**，Windows 可能会提示发布者未知。要核对下载是否完整，在下载目录打开 PowerShell，运行以下命令，将结果与 [SHA256SUMS.txt](https://github.com/harlan-pz/darkest-mod-studio/releases/download/v0.1.16/SHA256SUMS.txt) 比较。校验值不能证明发布者身份。
+在 [v0.1.17 发布页](https://github.com/harlan-pz/darkest-mod-studio/releases/tag/v0.1.17) 的 **Assets** 下下载 [Darkest-Mod-Studio-0.1.17-x64-setup.exe](https://github.com/harlan-pz/darkest-mod-studio/releases/download/v0.1.17/Darkest-Mod-Studio-0.1.17-x64-setup.exe)。本版**未签名**，Windows 可能会提示发布者未知。要核对下载是否完整，在下载目录打开 PowerShell，运行以下命令，将结果与 [SHA256SUMS.txt](https://github.com/harlan-pz/darkest-mod-studio/releases/download/v0.1.17/SHA256SUMS.txt) 比较。校验值不能证明发布者身份。
 
 ```powershell
-Get-FileHash .\Darkest-Mod-Studio-0.1.16-x64-setup.exe -Algorithm SHA256
+Get-FileHash .\Darkest-Mod-Studio-0.1.17-x64-setup.exe -Algorithm SHA256
 ```
 
 **旧档读不出来？** 0.1.1 修复了部分战役含子目录时无法读取的问题。保留 `backup`、`plot_crimson_court_1`、`plot_crimson_court_2` 等目录，等 Steam 云同步完成后点击 **重新扫描**。启动器从槽位根目录识别当前战役，整槽备份和恢复会保留子目录。如果只剩自动备份，启动器不会把它当作当前战役或允许在该槽新建战役。
 
-## 0.1.16 使用提示
+## 0.1.17 使用提示
 
-[查看本版更新说明](release/notes/v0.1.16.md) · [历次更新](https://github.com/harlan-pz/darkest-mod-studio/releases)
+[查看本版更新说明](release/notes/v0.1.17.md) · [历次更新](https://github.com/harlan-pz/darkest-mod-studio/releases)
+
+修复了勾选 **跳过老路** 后首次进镇时驿站马车没有新英雄的问题。新建战役进镇后，打开左下角的驿站马车，将瘟疫医生和修女拖入右侧名册即可组成四人队。本次修复只对新建战役生效，已有存档不会补发英雄。
 
 如果 DME 安装按钮不可用，打开[引擎扩展](docs/guide.zh-CN.md#engine)，核对本机 Build、支持的 Build 和失败文件。点击 **复制诊断报告** 即可分享检查结果。新版允许 `steam_appid.txt` 带 UTF-8 BOM 和首尾空白，保留原有程序与 DLL 校验。
 
@@ -48,7 +50,7 @@ Get-FileHash .\Darkest-Mod-Studio-0.1.16-x64-setup.exe -Algorithm SHA256
 
 - 本版内置 DME 1.0.4。已有旧引擎时，请退出游戏并备份战役，在 **引擎扩展** 先卸载旧版、恢复原版，再安装新版。配合 Random Trinkets 1.0.4 可在领取前查看宝箱和任务饰品词条。
 - 打开**设置**，点击右上角的 **GitHub** 查看项目源码，或点击**使用说明**打开与当前界面语言对应的[图文手册](docs/guide.zh-CN.md#settings)。
-- 也可以下载 [免安装版](https://github.com/harlan-pz/darkest-mod-studio/releases/download/v0.1.16/Darkest-Mod-Studio-0.1.16.exe)。两种版本共用本机配置。升级前退出旧版，新版首次扫描会将旧配置备份到 `%LOCALAPPDATA%\DarkestModStudio\upgrades\before-0.1.16`。
+- 也可以下载 [免安装版](https://github.com/harlan-pz/darkest-mod-studio/releases/download/v0.1.17/Darkest-Mod-Studio-0.1.17.exe)。两种版本共用本机配置。升级前退出旧版，新版首次扫描会将旧配置备份到 `%LOCALAPPDATA%\DarkestModStudio\upgrades\before-0.1.17`。
 - 所有启动都在战役大厅最后确认。新战役默认选中当前难度可用的已安装 DLC。自定义开局通过 Steam 的存储接口写入空槽。请先登录 Steam 并等待同步完成。
 - **智能排序** 可以预览优先级、锁定位置、调整补丁规则。排序建议不能保证模组兼容。**导出** 默认仅分享启用项，可改为完整库排序。支持排序 JSON、轻量整合包、完整离线整合包。只分享获准分发的文件，谨慎安装包含脚本的模组。
 - 缺失的工坊模组可从大厅或方案页打开订阅，下载完成后重新扫描。启动前检查工坊就绪状态并提示模组变动。**启动诊断** 可以核对清单、存档和日志，导出报告。实际挂载核对需要 DME 1.0.4。分享前请检查日志内容。

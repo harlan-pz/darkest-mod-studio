@@ -2,6 +2,7 @@ use crate::*;
 use saves::number;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+mod stage_coach;
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -231,27 +232,42 @@ fn add_starting_skills(roster: &Value, upgrades: &mut Value) -> Result<(), Strin
         if existing.contains(&u64::from(instance)) {
             continue;
         }
-        for group in ["selected_combat_skills", "selected_camping_skills"] {
-            let Some(skills) = hero["skills"][group].as_object() else {
-                continue;
-            };
-            for (skill, rank) in skills {
-                if rank != 0 {
-                    continue;
-                }
-                let key = format!("{class}.{skill}");
-                // JSON purchase keys are unique. Never replace another hero's entry.
-                let tree = editor::key_id(&key);
-                purchases.entry(key).or_insert_with(|| {
-                    json!({
-                        "instance_number":instance, "tree_id":tree,
-                        "requirement_code":"0", "is_purchased":true
-                    })
-                });
-            }
-        }
+        unlock_skills(purchases, instance, class, hero);
     }
     Ok(())
+}
+
+fn unlock_skills(
+    purchases: &mut serde_json::Map<String, Value>,
+    instance: u32,
+    class: &str,
+    hero: &Value,
+) {
+    for group in ["selected_combat_skills", "selected_camping_skills"] {
+        let Some(skills) = hero["skills"][group].as_object() else {
+            continue;
+        };
+        for (skill, rank) in skills {
+            if rank != 0 {
+                continue;
+            }
+            let key = format!("{class}.{skill}");
+            // The game identifies purchases by (tree_id, instance_number).
+            // Two heroes of the same class can own the same skill.
+            let tree = editor::key_id(&key);
+            let key = if purchases.contains_key(&key) {
+                format!("{key}.{instance}")
+            } else {
+                key
+            };
+            purchases.entry(key).or_insert_with(|| {
+                json!({
+                    "instance_number":instance, "tree_id":tree,
+                    "requirement_code":"0", "is_purchased":true
+                })
+            });
+        }
+    }
 }
 
 // Only the top provider of each file contributes to the opening.
@@ -344,10 +360,11 @@ pub fn seed<'a>(
     mods: impl IntoIterator<Item = &'a catalog::Entry>,
 ) -> Result<(), String> {
     c.validate(None, &installed(&l.game))?;
+    let mods: Vec<_> = mods.into_iter().collect();
     let Opening {
         files: overrides,
         party,
-    } = starting_files(&l.game, mods, c.skip_road).map_err(|issue| issue.detail)?;
+    } = starting_files(&l.game, mods.iter().copied(), c.skip_road).map_err(|issue| issue.detail)?;
     let parent = slot.parent().ok_or("存档路径无效")?;
     fs::create_dir_all(parent).map_err(err)?;
     let stage = parent.join(format!(
@@ -437,12 +454,19 @@ pub fn seed<'a>(
                     .and_then(|n| n.checked_add(xp))
                     .ok_or("初始英雄格式不支持")?);
             }
+            let mut upgrades = load("persist.upgrades.json")?;
+            let town = stage_coach::first_visit(&l.game, c, &mods, &mut roster, &mut upgrades)?;
+            write("persist.town.json", &town)?;
+            write("persist.upgrades.json", &upgrades)?;
         }
         for name in [
             "persist.map.json",
             "persist.loading_screen.json",
             "persist.upgrades.json",
         ] {
+            if c.skip_road && name == "persist.upgrades.json" {
+                continue;
+            }
             if overrides.contains_key(name) {
                 write(name, &load(name)?)?;
                 continue;
@@ -844,12 +868,71 @@ mod tests {
                 let game = catalog::json_file(&dir.join("persist.game.json")).unwrap();
                 assert_eq!(game["data"]["inraid"], !road);
                 assert_eq!(dir.join("persist.progression.json").is_file(), road);
+                assert_eq!(dir.join("persist.town.json").is_file(), road);
+                if road {
+                    check_recruits(&dir);
+                }
             }
+        }
+        let mut c = sample();
+        c.skip_road = true;
+        c.dlc = installed(&loc.game)
+            .into_iter()
+            .map(str::to_owned)
+            .collect();
+        for unlock in [false, true] {
+            c.unlock_buildings = unlock;
+            let dir = root.join(format!("dlc-{unlock}"));
+            seed(&loc, &dir, &c, []).unwrap();
+            check_recruits(&dir);
         }
         if std::env::var_os("DMS_KEEP_TEST_OPENINGS").is_some() {
             println!("Openings: {}", root.display());
         } else {
             fs::remove_dir_all(root).unwrap();
+        }
+    }
+    fn check_recruits(dir: &Path) {
+        let read = |name: &str| {
+            catalog::json_file(&dir.join(format!("persist.{name}.json"))).unwrap()["data"].clone()
+        };
+        let roster = read("roster");
+        let town = read("town");
+        let upgrades = read("upgrades");
+        let offers = town["buildings"]["stage_coach"]["store"]["hero_recruit"]["generated"]
+            .as_object()
+            .unwrap();
+        assert_eq!(offers.len(), 2);
+        assert_eq!(roster["heroes"].as_object().unwrap().len(), 2);
+        for (class, skill) in [
+            ("plague_doctor", "plague_grenade"),
+            ("vestal", "divine_grace"),
+        ] {
+            let (id, hero) = offers
+                .iter()
+                .find(|(_, h)| h["heroClass"] == class)
+                .unwrap();
+            assert!(roster["heroes"].get(id).is_none());
+            let guid = id.parse::<u64>().unwrap();
+            assert!(guid < roster["nextGuid"].as_u64().unwrap());
+            assert_eq!(hero["skills"]["selected_combat_skills"][skill], 0);
+            for (key, n) in [
+                ("selected_combat_skills", 4),
+                ("selected_camping_skills", 3),
+            ] {
+                let skills = hero["skills"][key].as_object().unwrap();
+                assert_eq!(skills.len(), n);
+                for id in skills.keys() {
+                    let tree = editor::key_id(&format!("{class}.{id}"));
+                    assert!(upgrades["purchases"]
+                        .as_object()
+                        .unwrap()
+                        .values()
+                        .any(|p| p["instance_number"] == guid
+                            && p["tree_id"] == tree
+                            && p["is_purchased"] == true));
+                }
+            }
         }
     }
     #[test]
@@ -899,7 +982,10 @@ mod tests {
                 if skip { 5000 } else { 0 }
             );
             assert!(read("raid").to_string().contains("skeleton_key"));
-            assert_eq!(read("upgrades")["purchases"].as_object().unwrap().len(), 14);
+            assert_eq!(
+                read("upgrades")["purchases"].as_object().unwrap().len(),
+                if skip { 28 } else { 14 }
+            );
             for id in ["1", "2"] {
                 let hero = &read("roster")["heroes"][id];
                 assert!(hero["quirks"]["inner_peace"].is_object());
@@ -927,7 +1013,8 @@ mod tests {
         }}});
         add_starting_skills(&roster, &mut upgrades).unwrap();
         let purchases = &upgrades["data"]["purchases"];
-        assert_eq!(purchases.as_object().unwrap().len(), 3);
+        assert_eq!(purchases.as_object().unwrap().len(), 4);
+        assert_eq!(purchases["crusader.smite.3"]["instance_number"], 3);
         assert_eq!(purchases["crusader.smite"]["instance_number"], 1);
         assert_eq!(purchases["vestal.divine_grace"]["instance_number"], 184);
         assert_eq!(purchases["vestal.pray"]["requirement_code"], "0");
@@ -1014,7 +1101,10 @@ mod tests {
             assert!(read("raid").to_string().contains("skeleton_key"));
             let upgrades = read("upgrades");
             let purchases = &upgrades["purchases"];
-            assert_eq!(purchases.as_object().unwrap().len(), 129);
+            assert_eq!(
+                purchases.as_object().unwrap().len(),
+                if skip { 143 } else { 129 }
+            );
             assert_eq!(
                 purchases["crusader.smite"]["tree_id"],
                 editor::key_id("crusader.smite")
@@ -1049,6 +1139,24 @@ mod tests {
         let source = game.join("scripts/starting_save");
         fs::create_dir(&game).unwrap();
         fs::create_dir_all(&source).unwrap();
+        let coach = game.join("campaign/town/buildings/stage_coach/stage_coach.building.json");
+        fs::create_dir_all(coach.parent().unwrap()).unwrap();
+        fs::write(&coach, r#"{"data":{"stores":[{"id":"hero_recruit","data":{"first_hero_classes":["vestal","plague_doctor"],"number_of_recruits_upgrades":[{"amount":2}]}}]}}"#).unwrap();
+        fs::create_dir_all(game.join("raid/camping")).unwrap();
+        fs::write(
+            game.join("raid/camping/default.camping_skills.json"),
+            r#"{"skills":[]}"#,
+        )
+        .unwrap();
+        for class in ["vestal", "plague_doctor"] {
+            let dir = game.join("heroes").join(class);
+            fs::create_dir_all(&dir).unwrap();
+            fs::write(
+                dir.join(format!("{class}.info.darkest")),
+                "armour: .hp 22\ncombat_skill: .id pray .level 0",
+            )
+            .unwrap();
+        }
         for (key, data) in [
             ("game", json!({"raiddungeon":"tutorial","inraid":true})),
             ("estate", json!({"wallet":{"0":{"type":"gold","amount":0}}})),
@@ -1084,6 +1192,12 @@ mod tests {
         assert_eq!(read("game")["inraid"], false);
         assert_eq!(read("game")["raiddungeon"], "none");
         assert_eq!(read("progression")["total_quests_finished"], 1);
+        let town = read("town");
+        let coach = &town["buildings"]["stage_coach"]["store"]["hero_recruit"];
+        assert_eq!(coach["generated"]["3"]["heroClass"], "vestal");
+        assert_eq!(coach["generated"]["4"]["heroClass"], "plague_doctor");
+        assert_eq!(coach["deck_history_version_0"]["2916818447"]["count"], 1);
+        assert_eq!(read("roster")["nextGuid"], 5);
         assert_eq!(read("estate")["wallet"]["0"]["amount"], 1234);
         for id in ["1", "2"] {
             assert_eq!(read("roster")["heroes"][id]["resolveXp"], 7);
@@ -1109,11 +1223,23 @@ mod tests {
         }}});
         fs::write(&path, roster.to_string()).unwrap();
         rules.skip_road = true;
+        rules
+            .options
+            .insert("deck_based_stage_coach".into(), json!(false));
         seed(&loc, &next, &rules, [&custom]).unwrap();
+        let town = catalog::json_file(&next.join("persist.town.json")).unwrap();
+        let store = &town["data"]["buildings"]["stage_coach"]["store"]["hero_recruit"];
+        assert_eq!(store["deck_history_version_0"], json!({}));
+        assert_eq!(store["generated"]["185"]["heroClass"], "vestal");
         let result = catalog::json_file(&next.join("persist.roster.json")).unwrap();
         assert_eq!(result["data"]["heroes"]["1"]["resolveXp"], 10);
         assert_eq!(result["data"]["heroes"]["184"]["resolveXp"], 9);
+        assert_eq!(result["data"]["nextGuid"], 187);
         let upgrades = catalog::json_file(&next.join("persist.upgrades.json")).unwrap();
+        assert_eq!(
+            upgrades["data"]["purchases"]["vestal.pray.185"]["instance_number"],
+            185
+        );
         assert_eq!(
             upgrades["data"]["purchases"]["vestal.pray"]["instance_number"],
             184

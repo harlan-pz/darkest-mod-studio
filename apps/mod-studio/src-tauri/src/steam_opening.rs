@@ -6,16 +6,35 @@ use std::ffi::{c_char, c_void, CString};
 use std::time::{Duration, Instant};
 
 pub const SWITCH: &str = "--dms-register-opening";
-const NAMES: [&str; 8] = [
+const NAMES: [&str; 9] = [
     "estate",
     "loading_screen",
     "map",
     "progression",
     "raid",
     "roster",
+    "town",
     "upgrades",
     "game",
 ];
+
+// Skipping the tutorial creates both the quest credit and the first town visit.
+// A normal opening leaves both to the game. Always register game last.
+fn opening_files(skip_road: bool) -> impl Iterator<Item = &'static str> {
+    NAMES
+        .into_iter()
+        .filter(move |key| skip_road || !matches!(*key, "progression" | "town"))
+}
+
+#[test]
+fn steam_opening_registers_first_visit_only_when_skipping() {
+    for skip in [false, true] {
+        let files = opening_files(skip).collect::<Vec<_>>();
+        assert_eq!(files.contains(&"town"), skip);
+        assert_eq!(files.contains(&"progression"), skip);
+        assert_eq!(files.last(), Some(&"game"));
+    }
+}
 const FAILED: &str = "Steam 无法核实开局文件，已取消启动。请等待同步完成后重新扫描并核对槽位。";
 
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
@@ -251,12 +270,14 @@ fn register(account: u32, index: usize, source: &Path) -> Result<(), String> {
         saves::plain(source)?;
     }
     let mut batch = Vec::new();
-    for key in NAMES.into_iter().filter(|_| seed) {
+    let skip_road = seed
+        && source
+            .join("persist.progression.json")
+            .try_exists()
+            .map_err(err)?;
+    for key in opening_files(skip_road).filter(|_| seed) {
         let file = format!("persist.{key}.json");
         let path = source.join(&file);
-        if key == "progression" && !path.try_exists().map_err(err)? {
-            continue;
-        }
         saves::plain(&path)?;
         let bytes = fs::read(path).map_err(err)?;
         if bytes.is_empty() || bytes.len() > 100 * 1024 * 1024 {
