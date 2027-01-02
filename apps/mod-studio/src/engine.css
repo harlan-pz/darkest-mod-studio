@@ -95,6 +95,61 @@
 .dmeCore [role="status"] {
   margin-top: 16px;
 }
+.dmeCheckRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.dmeCheckRow .dmeBuild {
+  margin: 0;
+  gap: 8px 24px;
+  user-select: text;
+}
+.dmeCheckRow b {
+  color: var(--ink, #edeced);
+  font-weight: 600;
+}
+.dmeCheckRow button {
+  min-height: 34px;
+}
+.dmeIssues,
+.dmeManual {
+  display: grid;
+  margin: 12px 0 0;
+  padding: 12px 16px;
+  gap: 8px;
+  border-radius: 8px;
+  background: var(--soft);
+  font-size: 13px;
+  user-select: text;
+}
+.dmeIssues li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  align-items: baseline;
+}
+.dmeIssues code {
+  font:
+    13px Consolas,
+    monospace;
+  flex: 0 1 38ch;
+  overflow-wrap: anywhere;
+}
+.dmeManual textarea {
+  min-height: 120px;
+  width: 100%;
+  padding: 8px;
+  background: var(--paper);
+  color: inherit;
+  border: 1px solid var(--line);
+  resize: vertical;
+}
 .dmePaths {
   display: grid;
   grid-template-columns: auto 1fr;

@@ -81,6 +81,32 @@ fn values<'a>(text: &'a str, key: &'a str) -> impl Iterator<Item = PathBuf> + 'a
         ))
     })
 }
+
+// Only attribute a Steam build to the installation named by this library.
+// File checks still apply even when Steam's manifest is absent or out of date.
+pub(super) fn steam_build(game: &Path) -> Option<String> {
+    let common = game.parent()?;
+    if !common.file_name()?.eq_ignore_ascii_case("common") {
+        return None;
+    }
+    let manifest = fs::read_to_string(common.parent()?.join("appmanifest_262060.acf")).ok()?;
+    let field = |key| {
+        values(&manifest, key)
+            .next()?
+            .into_os_string()
+            .into_string()
+            .ok()
+    };
+    if field("appid")? != "262060"
+        || !game
+            .file_name()?
+            .eq_ignore_ascii_case(&field("installdir")?)
+    {
+        return None;
+    }
+    let id = field("buildid")?.parse::<u64>().ok()?;
+    (id > 0).then(|| id.to_string())
+}
 fn valid(game: &Path) -> bool {
     game.is_absolute()
         && game.join("pin").exists()

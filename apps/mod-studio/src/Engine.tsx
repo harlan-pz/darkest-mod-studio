@@ -9,33 +9,89 @@ import {
   RefreshCw,
   FolderOpen,
   Blocks,
+  Check,
+  Copy,
 } from "lucide-react";
 import { invoke } from "./bridge";
 import { tr } from "./i18n";
+import {
+  engineBlock,
+  engineReport,
+  installationState,
+  type EngineStatus,
+} from "./engineReport";
 import "./engine.css";
 
-type Status = {
-  previous?: boolean;
-  installed: boolean;
-  compatible: boolean;
-  valid: boolean;
-  owned: boolean;
-  bundled: boolean;
-  backup: string;
-  version: string;
-  build: string;
-  path: string;
-};
+function EngineChecks({ info, busy }: { info: EngineStatus; busy: boolean }) {
+  const [copy, setCopy] = useState<"idle" | "done" | "manual">("idle");
+  useEffect(() => {
+    if (copy !== "done") return;
+    const timer = setTimeout(() => setCopy("idle"), 2200);
+    return () => clearTimeout(timer);
+  }, [copy]);
+  const report = engineReport(info);
+  return (
+    <>
+      <div className="dmeCheckRow">
+        <div className="dmeBuild">
+          <span>
+            {tr("本机 Build")} <b>{info.actualBuild ?? tr("未识别")}</b>
+          </span>
+          <span>
+            {tr("支持的 Build")} <b>{info.build}</b>
+          </span>
+        </div>
+        <button
+          disabled={busy}
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(report);
+              setCopy("done");
+            } catch {
+              setCopy("manual");
+            }
+          }}
+        >
+          {copy === "done" ? <Check /> : <Copy />}
+          <span aria-live="polite">
+            {tr(copy === "done" ? "已复制" : "复制诊断报告")}
+          </span>
+        </button>
+      </div>
+      {info.issues.length > 0 && (
+        <ul className="dmeIssues">
+          {info.issues.map((issue) => (
+            <li key={issue.path}>
+              <code>{issue.path}</code>
+              <span className="dmeWarn">{tr(issue.reason)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {copy === "manual" && (
+        <label className="dmeManual">
+          {tr("无法写入剪贴板，请按 Ctrl+C 复制报告。")}
+          <textarea
+            readOnly
+            autoFocus
+            onFocus={(e) => e.target.select()}
+            value={report}
+          />
+        </label>
+      )}
+    </>
+  );
+}
 
 type Props = { busy: boolean; setBusy: (busy: boolean) => void };
 export function Engine({ busy, setBusy }: Props) {
-  const [info, setInfo] = useState<Status>();
+  const [info, setInfo] = useState<EngineStatus>();
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
   const [revision, refresh] = useState(0);
   useEffect(() => {
     let live = true;
-    invoke<Status>("engine", { action: "status" })
+    invoke<EngineStatus>("engine", { action: "status" })
       .then((s) => {
         if (live) setInfo(s);
       })
@@ -52,7 +108,7 @@ export function Engine({ busy, setBusy }: Props) {
     setError("");
     setNote("");
     try {
-      setInfo(await invoke<Status>("engine", { action }));
+      setInfo(await invoke<EngineStatus>("engine", { action }));
       setNote(
         action === "install"
           ? "DME 已安装到游戏目录。"
@@ -65,17 +121,7 @@ export function Engine({ busy, setBusy }: Props) {
       setBusy(false);
     }
   };
-  const blocked = !info
-    ? ""
-    : !info.owned
-      ? "引擎目录或游戏文件已变更，已停止操作"
-      : !info.bundled
-        ? "此安装包未包含 DME"
-        : !info.compatible
-          ? "游戏文件与支持的 Steam 版本不符"
-          : info.installed && !info.valid
-            ? "引擎文件校验失败，请卸载后重装"
-            : "";
+  const blocked = info ? engineBlock(info) : "";
   const warning = error || blocked;
   return (
     <div className="dmeScroll">
@@ -92,11 +138,15 @@ export function Engine({ busy, setBusy }: Props) {
               <div className="dmeBuild">
                 {info && (
                   <>
-                    <span className={info.compatible ? "dmeOk" : "dmeWarn"}>
-                      {info.compatible ? <CheckCircle2 /> : <AlertTriangle />}
-                      {tr(info.compatible ? "版本匹配" : "版本不匹配")}
+                    <span className={info.issues.length ? "dmeWarn" : "dmeOk"}>
+                      {info.issues.length ? (
+                        <AlertTriangle />
+                      ) : (
+                        <CheckCircle2 />
+                      )}
+                      {tr(info.issues.length ? "文件校验失败" : "文件校验通过")}
                     </span>
-                    <span>Steam x64 · Build {info.build}</span>
+                    <span>Steam x64</span>
                   </>
                 )}
               </div>
@@ -108,11 +158,7 @@ export function Engine({ busy, setBusy }: Props) {
                     ? error
                       ? "检测失败"
                       : "正在检测引擎…"
-                    : info.installed
-                      ? info.valid
-                        ? "已安装"
-                        : "安装异常"
-                      : "未安装",
+                    : installationState(info),
                 )}
               </strong>
 
@@ -149,6 +195,13 @@ export function Engine({ busy, setBusy }: Props) {
               )}
             </div>
           </div>
+          {info && (
+            <EngineChecks
+              key={revision + ":" + info.installed}
+              info={info}
+              busy={busy}
+            />
+          )}
           {info?.previous && (
             <p>
               {tr(

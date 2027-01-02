@@ -1,6 +1,6 @@
 # Darkest Mod Studio · Illustrated user guide
 
-[Project home](../README.en.md) · [简体中文手册](guide.zh-CN.md) · [Download v0.1.15](https://github.com/harlan-pz/darkest-mod-studio/releases/tag/v0.1.15)
+[Project home](../README.en.md) · [简体中文手册](guide.zh-CN.md) · [Download v0.1.16](https://github.com/harlan-pz/darkest-mod-studio/releases/tag/v0.1.16)
 
 For the Steam edition of **Darkest Dungeon I** on Windows x64. Screenshots show the v0.1.6 and v0.1.7 interfaces with fictional campaigns, sample mods, illustrative values and icons. Click an image to enlarge it. Install the game, DLC and mods separately.
 
@@ -30,14 +30,14 @@ For the Steam edition of **Darkest Dungeon I** on Windows x64. Screenshots show 
 [Contents](#contents) · [简体中文](guide.zh-CN.md#setup)
 
 1. Install Darkest Dungeon I. Sign in to the Steam account you play on and let game and Workshop downloads finish. Run the game once through Steam, exit normally and wait for Steam Cloud.
-2. Expand **Assets** on the [release page](https://github.com/harlan-pz/darkest-mod-studio/releases/tag/v0.1.15). The file ending in `-x64-setup.exe` offers English and Simplified Chinese. The installer needs internet access if it has to install WebView2. For the standalone app, download `Darkest-Mod-Studio-0.1.15.exe`. Both use the same local settings.
-3. This build is **unsigned**. In the download folder, open PowerShell and run `Get-FileHash .\Darkest-Mod-Studio-0.1.15.exe -Algorithm SHA256`. Substitute the installer filename if needed. Compare the value with the corresponding line in the release’s `SHA256SUMS.txt`. A match checks file integrity only.
+2. Expand **Assets** on the [release page](https://github.com/harlan-pz/darkest-mod-studio/releases/tag/v0.1.16). The file ending in `-x64-setup.exe` offers English and Simplified Chinese. The installer needs internet access if it has to install WebView2. For the standalone app, download `Darkest-Mod-Studio-0.1.16.exe`. Both use the same local settings.
+3. This build is **unsigned**. In the download folder, open PowerShell and run `Get-FileHash .\Darkest-Mod-Studio-0.1.16.exe -Algorithm SHA256`. Substitute the installer filename if needed. Compare the value with the corresponding line in the release’s `SHA256SUMS.txt`. A match checks file integrity only.
 4. Studio scans Steam libraries automatically. If detection fails, click **Choose game folder** and select the Steam library containing the game, its `steamapps` folder or `DarkestDungeon`. Cancelling or choosing an invalid folder preserves your previous setting. Click **English** at the top right to switch from Chinese. This preference is independent of the game and installer. Preset names, aliases and original mod text stay as written.
 5. Check **Settings → Game setup** for Steam, account, game, Workshop and campaign status. Open or change the folder here, or pick **Use auto-detection** after a manual override. Click **Rescan** after switching accounts, installing content or updating mods. Check cloud sync in Steam itself.
 
 ![Game setup, library paths, launcher data and scan log in the lower half of Settings](screenshots/environment-en.png)
 
-Close older versions before upgrading. The first scan backs up existing settings to `%LOCALAPPDATA%\DarkestModStudio\upgrades\before-0.1.15`. To roll back, close all versions, copy your current settings somewhere safe, then copy the backed-up `studio.json` into the [data folder](#settings). Restore campaign progress separately from a [full slot backup](#backups).
+Close older versions before upgrading. The first scan backs up existing settings to `%LOCALAPPDATA%\DarkestModStudio\upgrades\before-0.1.16`. To roll back, close all versions, copy your current settings somewhere safe, then copy the backed-up `studio.json` into the [data folder](#settings). Restore campaign progress separately from a [full slot backup](#backups).
 
 <a id="campaigns"></a>
 
@@ -403,6 +403,10 @@ The codices read local definitions. Missing images have placeholders. Some enemi
 Ordinary mod management and codex browsing work without the engine. Use the bundled **DME 1.0.4** for mods that require it or to verify which mods the game actually mounted. The supported target is Steam Windows x64 build `27064903` only. The x64 Visual C++ runtime is required.
 
 ![Engine shows the supported build, game folder and backup path](screenshots/engine-en.png)
+
+Starting with 0.1.16, **Installed build** comes from the current Steam library’s manifest. It shows “Not detected” when the manifest is missing or does not match the game folder. **Supported build** is the build DME targets. Studio still checks the files even when the two numbers match.
+
+If verification fails, check the relative paths and reasons in the list. The only value in `steam_appid.txt` should be `262060`. A UTF-8 BOM and surrounding spaces, tabs and line breaks are allowed. Keep the original backup and avoid replacing DLLs manually. Select **Check again** after resolving the issue. To share the results, use **Copy report** or press Ctrl+C if clipboard access fails. The report includes expected and actual hashes for mismatches and excludes absolute paths, account details and saves.
 
 1. Exit the game and back up your campaign. Open **Engine** and check compatibility and paths. For an older installation, **Uninstall and restore** first. If versions differ or a file is unknown, keep the original backup and investigate before proceeding.
 2. Click **Install DME** once per game directory. Studio backs up the original 64-bit `SDL2.dll` to `DME\SDL2.original.dll` before replacing it. All slots use the same installation. Lua is included. Enable only trusted extensions.

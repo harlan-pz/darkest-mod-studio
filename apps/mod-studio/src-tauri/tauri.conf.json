@@ -1,6 +1,6 @@
 {
   "productName": "Darkest Mod Studio",
-  "version": "0.1.15",
+  "version": "0.1.16",
   "identifier": "com.myriadlives.modstudio",
   "build": {
     "beforeBuildCommand": "pnpm -w build",

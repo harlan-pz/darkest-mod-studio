@@ -1,6 +1,6 @@
 # Darkest Mod Studio · 中文图文手册
 
-[回到首页](../README.md) · [English guide](guide.en.md) · [下载 v0.1.15](https://github.com/harlan-pz/darkest-mod-studio/releases/tag/v0.1.15)
+[回到首页](../README.md) · [English guide](guide.en.md) · [下载 v0.1.16](https://github.com/harlan-pz/darkest-mod-studio/releases/tag/v0.1.16)
 
 适用于《暗黑地牢 1》Steam 版，Windows x64。截图来自 v0.1.6 和 v0.1.7 的实际界面，使用虚构战役、模组、数值和示例图标。点击图片可放大查看。游戏、DLC 和模组需另行安装。
 
@@ -30,14 +30,14 @@
 [目录](#contents) · [English](guide.en.md#setup)
 
 1. 安装《暗黑地牢 1》，登录要用的 Steam 账号，等游戏和工坊下载完成。第一次使用时，先从 Steam 启动一次游戏，正常退出并等云同步结束。
-2. 在[发布页](https://github.com/harlan-pz/darkest-mod-studio/releases/tag/v0.1.15)展开 **Assets**。带 `-x64-setup.exe` 的文件是安装向导，可选中文或英文，缺少 WebView2 时需要联网安装。想直接运行就下载 `Darkest-Mod-Studio-0.1.15.exe`。两者共用同一份本机配置。
-3. 本版**未签名**。在下载目录打开 PowerShell，执行 `Get-FileHash .\Darkest-Mod-Studio-0.1.15.exe -Algorithm SHA256`，用安装包时替换文件名。与同一发布页的 `SHA256SUMS.txt` 对应行比对。校验值只能检查文件是否一致。
+2. 在[发布页](https://github.com/harlan-pz/darkest-mod-studio/releases/tag/v0.1.16)展开 **Assets**。带 `-x64-setup.exe` 的文件是安装向导，可选中文或英文，缺少 WebView2 时需要联网安装。想直接运行就下载 `Darkest-Mod-Studio-0.1.16.exe`。两者共用同一份本机配置。
+3. 本版**未签名**。在下载目录打开 PowerShell，执行 `Get-FileHash .\Darkest-Mod-Studio-0.1.16.exe -Algorithm SHA256`，用安装包时替换文件名。与同一发布页的 `SHA256SUMS.txt` 对应行比对。校验值只能检查文件是否一致。
 4. 启动器自动扫描 Steam 库。找不到游戏就点 **选择游戏目录**，选择含游戏的库根目录、`steamapps` 或 `DarkestDungeon`。选错或取消不会覆盖有效路径。右上角 **English / 简体中文** 可随时切换，保留方案名、模组原文、战役别名和游戏语言。
 5. 打开 **设置 → 游戏环境** 核对客户端、账号、游戏、工坊和战役。可打开或更改目录，手动指定后可恢复自动检测。切换账号、下载或更新模组后点 **重新扫描**。账号已识别并不能说明云同步已完成。
 
 ![设置页下半部分的游戏目录、工坊、管理器数据与扫描记录](screenshots/environment-zh.png)
 
-升级前先退出旧版。新版第一次扫描会把已有配置备份到 `%LOCALAPPDATA%\DarkestModStudio\upgrades\before-0.1.15`。回退前退出所有版本，另存当前配置，再把备份中的 `studio.json` 复制回[数据目录](#settings)。战役进度需要用[整槽备份](#backups)恢复。
+升级前先退出旧版。新版第一次扫描会把已有配置备份到 `%LOCALAPPDATA%\DarkestModStudio\upgrades\before-0.1.16`。回退前退出所有版本，另存当前配置，再把备份中的 `studio.json` 复制回[数据目录](#settings)。战役进度需要用[整槽备份](#backups)恢复。
 
 <a id="campaigns"></a>
 
@@ -403,6 +403,10 @@
 普通模组管理和图鉴不要求安装引擎。运行依赖 DME 的模组或要核实本次实际挂载时，使用内置的 **DME 1.0.4**。仅支持 Steam Windows x64 Build `27064903`，需要 VC++ x64 运行库。
 
 ![引擎扩展页核对支持的游戏版本、游戏目录和原始文件备份位置](screenshots/engine-zh.png)
+
+从 0.1.16 起，**本机 Build** 来自当前游戏库的 Steam 安装清单。若清单缺失或目录不符，这里会显示「未识别」。**支持的 Build** 是 DME 的适配目标。即使两者相同，安装前仍会核对实际文件。
+
+如果文件校验失败，查看列表中的相对路径和原因。`steam_appid.txt` 应只包含 `262060`，允许 UTF-8 BOM、首尾空格、制表符和换行。请保留原版备份，避免手动覆盖 DLL。处理后点击 **重新检测**。如需反馈，点击 **复制诊断报告**，剪贴板不可用时按 Ctrl+C。报告包含不匹配的预期和实际哈希，不包含完整路径、账号或存档。
 
 1. 退出游戏并备份战役。打开 **引擎扩展**，核对版本匹配与路径。已有旧版时先 **卸载并恢复原版**，再安装新版。版本不匹配或文件未知时保留原始备份，先排查原因。
 2. 点 **一键安装 DME**。按游戏目录安装一次，启动器把原始 64 位 `SDL2.dll` 备份至 `DME\SDL2.original.dll` 后替换。无需逐槽安装。内置 Lua，只启用可信扩展。
